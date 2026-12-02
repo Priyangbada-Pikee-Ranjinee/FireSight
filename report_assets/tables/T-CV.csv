@@ -1,0 +1,4 @@
+variant,folds,auc_mean,auc_std,f1_mean,f1_std
+RandomForest,5,0.9188,0.0372,0.7593,0.0363
+rgb,5,0.8285,0.1558,0.5469,0.114
+rgbdv_sn,5,0.7781,0.2281,0.6326,0.2422

@@ -1,0 +1,17 @@
+feature,importance
+color_motion_frac,0.1559
+blob_extent,0.1262
+blob_circularity,0.1142
+blob_area,0.1056
+edge_density_mask,0.0823
+d1_in_mask,0.0705
+crcb_in_mask,0.0705
+hf_energy,0.0679
+var_in_mask,0.0454
+global_shift,0.0316
+long_motion_roi,0.0313
+y_in_mask,0.0246
+d4_in_mask,0.0222
+flicker_area_std,0.0185
+color_frac,0.0167
+growth,0.0165

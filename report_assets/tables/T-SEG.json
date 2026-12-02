@@ -1,0 +1,6 @@
+{
+ "frames": 81,
+ "mask_pixels_inside_gt_box": 0.859,
+ "frames_with_mask_hit": 0.926,
+ "gt_box_fraction_covered": 0.203
+}

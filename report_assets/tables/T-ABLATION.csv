@@ -1,0 +1,9 @@
+variant,key,auc,ap,f1,delay_s,fa_events,static_print,static_shake,poster,screen_replay,poster_gated,shake_gated
+RGB only,CNN_rgb,0.9317,0.8499,0.5934,0.53,4,1.0,1.0,0.67,1.0,0.67,0.33
+"RGB + Δ1,Δ2,Δ4",CNN_rgbd,0.9795,0.9659,0.5722,0.4,8,1.0,1.0,1.0,1.0,0.67,0.33
+Δ + V only (no RGB),CNN_dv,0.9434,0.853,0.6389,0.53,7,0.33,0.33,1.0,1.0,0.67,0.0
+RGB + Δ + V,CNN_rgbdv,0.9113,0.7935,0.607,0.53,1,1.0,1.0,0.83,0.83,0.33,0.33
+"RGB + Δ + V, no GMC",CNN_rgbdv_nogmc,0.9288,0.8346,0.6222,0.4,2,1.0,1.0,0.83,1.0,0.5,0.33
+"RGB + Δ + V, no ImageNet",CNN_rgbdv_scratch,0.4832,0.2352,0.2765,0.93,6,0.33,0.5,0.67,0.5,0.5,0.0
+RGB only + static negatives,CNN_rgb_sn,0.9802,0.9489,0.4972,0.53,9,1.0,1.0,1.0,1.0,0.67,0.33
+RGB + Δ + V + static negatives (ours),CNN_rgbdv_sn,0.958,0.9167,0.7184,0.4,6,0.83,0.83,0.67,0.83,0.5,0.0

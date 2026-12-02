@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireSight — fire and smoke detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,300..800&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <p class="kicker">CSE 4462 · Digital Image Processing Lab</p>
+    <h1 class="wordmark">FireSight</h1>
+    <p class="lede">Tells fire, smoke and normal scenes apart in photos — and in video, tells a real fire from a picture of one.</p>
+  </div>
+  <ul class="stats" aria-label="Headline results">
+    <li><b>96.9%</b><span>photo accuracy, fire · smoke · normal</span></li>
+    <li><b>0%</b><span>alarms on printed fire with the motion gate</span></li>
+    <li><b id="mc-fps">24</b><span>frames per second on a laptop CPU</span></li>
+  </ul>
+  <dl class="modelcard" id="modelcard" hidden>
+    <div><dt>Model</dt><dd id="mc-model">loading</dd></div>
+    <div><dt>Runs on</dt><dd id="mc-dev">–</dd></div>
+  </dl>
+</header>
+
+<main class="workbench">
+  <section class="viewer-col" aria-label="Detector output">
+    <div class="screen" id="screen">
+      <img id="frame" alt="Annotated video frame" hidden>
+      <video id="cam" autoplay playsinline muted hidden></video>
+      <div class="screen-empty" id="empty">
+        <p>Pick a clip on the right to watch the detector work.</p>
+        <p class="hint">Try “Printed fire, hand-held” next to “Real fire, hand-held” — the colours match, the verdicts don’t.</p>
+      </div>
+      <div class="state" id="state" data-state="idle"><span id="state-text">Idle</span><span id="state-p"></span></div>
+      <i class="vf tl"></i><i class="vf tr"></i><i class="vf bl"></i><i class="vf br"></i>
+      <div class="rec" id="rec" hidden><span class="dot"></span><span id="rec-t">00:00.0</span></div>
+    </div>
+
+    <div class="strip-wrap" id="strip-wrap">
+      <canvas id="strip" height="120" aria-label="Fire score over time. Click to inspect a frame."></canvas>
+      <div class="strip-legend">
+        <span><i class="sw sw-heat"></i>fire score</span>
+        <span><i class="sw sw-fire"></i>alarm</span>
+        <span><i class="sw sw-sup"></i>suppressed: no live motion</span>
+        <span class="strip-time" id="strip-time"></span>
+      </div>
+    </div>
+
+    <section class="stages" aria-labelledby="stages-h">
+      <div class="stages-head">
+        <h2 id="stages-h">What the pipeline saw at <span id="stage-t">—</span></h2>
+        <p>Click anywhere on the score strip to inspect that moment.</p>
+      </div>
+      <ol class="stage-grid" id="stage-grid"></ol>
+    </section>
+  </section>
+
+  <aside class="control-col">
+    <section class="verdict" id="verdict" data-state="idle" aria-live="polite">
+      <p class="v-k">Verdict</p>
+      <p class="v-label" id="v-label">Waiting for input</p>
+      <p class="v-sub" id="v-sub">Pick a sample, drop a photo or start the webcam.</p>
+      <div class="bars" id="bars"></div>
+    </section>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="samples">Samples</button>
+      <button role="tab" aria-selected="false" data-tab="photo">Photo</button>
+      <button role="tab" aria-selected="false" data-tab="upload">Video</button>
+      <button role="tab" aria-selected="false" data-tab="webcam">Webcam</button>
+      <button role="tab" aria-selected="false" data-tab="stream">Stream</button>
+    </div>
+    <div class="tabpanel" data-panel="samples">
+      <ul class="samples" id="samples"></ul>
+    </div>
+    <div class="tabpanel" data-panel="photo" hidden>
+      <p>Classify a single image as fire, smoke or normal.</p>
+      <label class="drop" id="pdrop">
+        <input type="file" id="pfile" accept="image/*">
+        <strong>Drop a photo here</strong><span>or click to choose · JPG or PNG</span>
+      </label>
+      <ul class="samples photos" id="photos"></ul>
+    </div>
+    <div class="tabpanel" data-panel="upload" hidden>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="video/*">
+        <strong>Drop a video here</strong><span>or click to choose · first 60 s are analysed</span>
+      </label>
+    </div>
+    <div class="tabpanel" data-panel="webcam" hidden>
+      <p>Point your camera at a real candle or lighter, then hold up a fire photo on your phone. The photo should be marked as suppressed.</p>
+      <button class="primary" id="cam-btn">Start webcam</button>
+    </div>
+    <div class="tabpanel" data-panel="stream" hidden>
+      <p>Stream from OBS through MediaMTX, then paste the address.</p>
+      <input id="url" type="text" placeholder="rtmp://127.0.0.1:1935/live/fire" aria-label="Stream URL">
+      <button class="primary" id="url-btn">Analyse stream</button>
+    </div>
+
+    <dl class="readout" id="readout">
+      <div><dt id="l-p">Fire probability</dt><dd id="r-p">–</dd></div>
+      <div><dt id="l-lm">Live motion in fire region</dt><dd id="r-lm">–</dd></div>
+      <div><dt id="l-eps">Gate threshold</dt><dd id="r-eps">–</dd></div>
+      <div><dt id="l-ms">Processing</dt><dd id="r-ms">–</dd></div>
+    </dl>
+    <div class="downloads" id="downloads" hidden>
+      <a id="dl-video" class="ghost">Download annotated video</a>
+      <a id="dl-csv" class="ghost">Download frame log (CSV)</a>
+    </div>
+    <p class="error" id="error" role="alert" hidden></p>
+  </aside>
+</main>
+
+<section class="evidence" aria-labelledby="ev-h">
+  <h2 id="ev-h">Evidence from the held-out test set</h2>
+  <p class="ev-sub">Scenes in the test set never appear in training. Out-of-distribution clips are built only from test footage.</p>
+  <div class="ev-grid">
+    <figure><figcaption>Detection on real video</figcaption><div id="t-main" class="tbl"></div></figure>
+    <figure><figcaption>Telling real fire from fake fire: AUROC, 1 = always ranks the real fire higher, 0.5 = cannot tell</figcaption><div id="t-ood" class="tbl"></div></figure>
+  </div>
+  <div class="ev-grid ev-second">
+    <figure><figcaption>Photos: fire / smoke / normal on 294 held-out images (per class)</figcaption><div id="t-img" class="tbl"></div></figure>
+    <figure><figcaption>Photos: hand-crafted DIP features vs CNN (test accuracy)</figcaption><div id="t-img2" class="tbl"></div></figure>
+  </div>
+  <div class="ev-grid ev-second">
+    <figure><figcaption>Five-fold cross-validation, scenes never shared between folds</figcaption><div id="t-cv" class="tbl"></div></figure>
+    <figure><figcaption>What this means</figcaption><p class="ev-note" id="ev-note">The hand-crafted DIP features are the most stable detector on this 40-video dataset. Giving a CNN frame deltas is not enough on its own: it keeps relying on colour until it is also trained on still fire images labelled “no fire”. The motion gate stops printed fire from raising alarms for every model. Fire replayed on a screen really moves, so no method here rejects it.</p></figure>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>CSE4462 Digital Image Processing Lab, ULAB · Data: Furg-Fire (Steffens et al., 2015) and Intel IoT sample videos.</p>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+item,value
+CNN rgb: params (M),1.52
+CNN rgb: GMACs / frame,0.0424
+"CNN rgb: forward ms (cpu, batch 1)",5.42
+CNN rgb: Grad-CAM ms (cpu),20.23
+CNN rgbdv: params (M),1.52
+CNN rgbdv: GMACs / frame,0.0477
+"CNN rgbdv: forward ms (cpu, batch 1)",5.94
+CNN rgbdv: Grad-CAM ms (cpu),21.23
+SIFT+RANSAC GMC ms / frame pair (CPU),9.83
+ORB+RANSAC GMC ms / frame pair (CPU),1.8
+"full streaming step ms (median, incl. GMC, gate, CAM when alarmed)",41.3
+streaming throughput fps (1/median step),24.2
+device,cpu (2 cores)

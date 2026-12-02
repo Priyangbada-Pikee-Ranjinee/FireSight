@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+data_raw/
+data/videos/
+data/cache/
+data/ood/*.npz
+data/features.npz
+data/preds/
+data/images/*.npz
+ckpts/*_f[0-9].pt
+app/uploads/
+logs/

@@ -1,0 +1,105 @@
+method,kind,clips,clip_alarm_rate,frame_alarm_rate
+CNN_dv,poster,6,1.0,0.764
+CNN_dv,screen_replay,6,1.0,0.715
+CNN_dv,static_print,6,0.33,0.306
+CNN_dv,static_shake,6,0.33,0.306
+CNN_dv +gate,poster,6,0.67,0.448
+CNN_dv +gate,screen_replay,6,1.0,0.715
+CNN_dv +gate,static_print,6,0.0,0.0
+CNN_dv +gate,static_shake,6,0.0,0.0
+CNN_rgb,poster,6,0.67,0.462
+CNN_rgb,screen_replay,6,1.0,0.892
+CNN_rgb,static_print,6,1.0,0.917
+CNN_rgb,static_shake,6,1.0,0.917
+CNN_rgb +gate,poster,6,0.67,0.434
+CNN_rgb +gate,screen_replay,6,1.0,0.892
+CNN_rgb +gate,static_print,6,0.0,0.0
+CNN_rgb +gate,static_shake,6,0.33,0.118
+CNN_rgb_sn,poster,6,1.0,0.816
+CNN_rgb_sn,screen_replay,6,1.0,0.896
+CNN_rgb_sn,static_print,6,1.0,0.917
+CNN_rgb_sn,static_shake,6,1.0,0.917
+CNN_rgb_sn +gate,poster,6,0.67,0.424
+CNN_rgb_sn +gate,screen_replay,6,1.0,0.896
+CNN_rgb_sn +gate,static_print,6,0.0,0.0
+CNN_rgb_sn +gate,static_shake,6,0.33,0.118
+CNN_rgbd,poster,6,1.0,0.861
+CNN_rgbd,screen_replay,6,1.0,0.934
+CNN_rgbd,static_print,6,1.0,0.938
+CNN_rgbd,static_shake,6,1.0,0.938
+CNN_rgbd +gate,poster,6,0.67,0.486
+CNN_rgbd +gate,screen_replay,6,1.0,0.934
+CNN_rgbd +gate,static_print,6,0.0,0.0
+CNN_rgbd +gate,static_shake,6,0.33,0.08
+CNN_rgbdv,poster,6,0.83,0.656
+CNN_rgbdv,screen_replay,6,0.83,0.67
+CNN_rgbdv,static_print,6,1.0,0.917
+CNN_rgbdv,static_shake,6,1.0,0.917
+CNN_rgbdv +gate,poster,6,0.33,0.278
+CNN_rgbdv +gate,screen_replay,6,0.83,0.67
+CNN_rgbdv +gate,static_print,6,0.0,0.0
+CNN_rgbdv +gate,static_shake,6,0.33,0.118
+CNN_rgbdv_nogmc,poster,6,0.83,0.753
+CNN_rgbdv_nogmc,screen_replay,6,1.0,0.906
+CNN_rgbdv_nogmc,static_print,6,1.0,0.938
+CNN_rgbdv_nogmc,static_shake,6,1.0,0.938
+CNN_rgbdv_nogmc +gate,poster,6,0.5,0.333
+CNN_rgbdv_nogmc +gate,screen_replay,6,1.0,0.896
+CNN_rgbdv_nogmc +gate,static_print,6,0.0,0.0
+CNN_rgbdv_nogmc +gate,static_shake,6,0.33,0.118
+CNN_rgbdv_scratch,poster,6,0.67,0.465
+CNN_rgbdv_scratch,screen_replay,6,0.5,0.389
+CNN_rgbdv_scratch,static_print,6,0.33,0.312
+CNN_rgbdv_scratch,static_shake,6,0.5,0.288
+CNN_rgbdv_scratch +gate,poster,6,0.5,0.281
+CNN_rgbdv_scratch +gate,screen_replay,6,0.5,0.389
+CNN_rgbdv_scratch +gate,static_print,6,0.0,0.0
+CNN_rgbdv_scratch +gate,static_shake,6,0.0,0.0
+CNN_rgbdv_sn,poster,6,0.67,0.517
+CNN_rgbdv_sn,screen_replay,6,0.83,0.576
+CNN_rgbdv_sn,static_print,6,0.83,0.781
+CNN_rgbdv_sn,static_shake,6,0.83,0.688
+CNN_rgbdv_sn +gate,poster,6,0.5,0.326
+CNN_rgbdv_sn +gate,screen_replay,6,0.83,0.576
+CNN_rgbdv_sn +gate,static_print,6,0.0,0.0
+CNN_rgbdv_sn +gate,static_shake,6,0.0,0.0
+B0_rule,poster,6,0.17,0.045
+B0_rule,screen_replay,6,0.83,0.399
+B0_rule,static_print,6,0.0,0.0
+B0_rule,static_shake,6,0.17,0.083
+B0_rule +gate,poster,6,0.17,0.045
+B0_rule +gate,screen_replay,6,0.83,0.399
+B0_rule +gate,static_print,6,0.0,0.0
+B0_rule +gate,static_shake,6,0.0,0.0
+MinDistance,poster,6,0.17,0.08
+MinDistance,screen_replay,6,0.83,0.465
+MinDistance,static_print,6,0.0,0.0
+MinDistance,static_shake,6,0.0,0.0
+MinDistance +gate,poster,6,0.17,0.08
+MinDistance +gate,screen_replay,6,0.83,0.465
+MinDistance +gate,static_print,6,0.0,0.0
+MinDistance +gate,static_shake,6,0.0,0.0
+Bayes_Gaussian,poster,6,0.5,0.365
+Bayes_Gaussian,screen_replay,6,1.0,0.569
+Bayes_Gaussian,static_print,6,0.0,0.0
+Bayes_Gaussian,static_shake,6,0.0,0.0
+Bayes_Gaussian +gate,poster,6,0.5,0.281
+Bayes_Gaussian +gate,screen_replay,6,1.0,0.569
+Bayes_Gaussian +gate,static_print,6,0.0,0.0
+Bayes_Gaussian +gate,static_shake,6,0.0,0.0
+RandomForest,poster,6,0.33,0.274
+RandomForest,screen_replay,6,0.67,0.382
+RandomForest,static_print,6,0.0,0.0
+RandomForest,static_shake,6,0.17,0.097
+RandomForest +gate,poster,6,0.33,0.222
+RandomForest +gate,screen_replay,6,0.67,0.382
+RandomForest +gate,static_print,6,0.0,0.0
+RandomForest +gate,static_shake,6,0.0,0.0
+MLP_NN,poster,6,0.83,0.764
+MLP_NN,screen_replay,6,1.0,0.628
+MLP_NN,static_print,6,0.17,0.16
+MLP_NN,static_shake,6,0.33,0.26
+MLP_NN +gate,poster,6,0.67,0.486
+MLP_NN +gate,screen_replay,6,1.0,0.628
+MLP_NN +gate,static_print,6,0.0,0.0
+MLP_NN +gate,static_shake,6,0.0,0.0

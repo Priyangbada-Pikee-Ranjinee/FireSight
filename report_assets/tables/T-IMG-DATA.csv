@@ -1,0 +1,8 @@
+set,total,Neutral,Fire,Smoke
+official Train,2700,900,900,900
+after removing within-train duplicates,2627,897,839,891
+train,2232,762,713,757
+val,395,135,126,134
+official Test,300,100,100,100
+test leaked from train (removed),6,1,5,0
+test (clean),294,99,95,100

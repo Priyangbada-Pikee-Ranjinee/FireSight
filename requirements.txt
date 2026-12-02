@@ -1,0 +1,11 @@
+torch>=2.2
+torchvision>=0.17
+opencv-contrib-python-headless>=4.9
+numpy>=1.26
+scikit-learn>=1.4,<1.11
+scikit-image>=0.22
+matplotlib>=3.8
+pandas>=2.0
+flask>=3.0
+joblib>=1.3
+notebook>=7.0

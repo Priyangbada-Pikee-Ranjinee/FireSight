@@ -1,0 +1,92 @@
+[
+ {
+  "kind": "fire",
+  "title": "Real fire, hand-held",
+  "note": "Motorhome fire filmed while walking",
+  "file": "real_fire_handheld.mp4"
+ },
+ {
+  "kind": "fire",
+  "title": "Car fire with heavy smoke",
+  "note": "Fixed camera, people moving nearby",
+  "file": "car_fire_smoke.mp4"
+ },
+ {
+  "kind": "fire",
+  "title": "Distant fire, hand-held",
+  "note": "Small flame region, shaky camera",
+  "file": "distant_fire.mp4"
+ },
+ {
+  "kind": "ood",
+  "title": "Printed fire, hand-held",
+  "note": "A still fire photo filmed with camera shake",
+  "file": "printed_fire_shaky.mp4"
+ },
+ {
+  "kind": "ood",
+  "title": "Fire poster in a busy scene",
+  "note": "Static fire picture, live traffic around it",
+  "file": "poster_in_scene.mp4"
+ },
+ {
+  "kind": "ood",
+  "title": "Fire video on a screen",
+  "note": "Known limitation: replayed fire really moves",
+  "file": "screen_replay.mp4"
+ },
+ {
+  "kind": "normal",
+  "title": "Street with cyclists and cars",
+  "note": "No fire, lots of motion",
+  "file": "street_no_fire.mp4"
+ },
+ {
+  "kind": "normal",
+  "title": "Robot camera, outdoors",
+  "note": "No fire, moving camera",
+  "file": "robot_no_fire.mp4"
+ },
+ {
+  "kind": "photo",
+  "title": "Photo: fire (5)",
+  "note": "Held-out test image, never seen in training",
+  "file": "photo_fire_5.jpg",
+  "cls": 1
+ },
+ {
+  "kind": "photo",
+  "title": "Photo: fire (30)",
+  "note": "Held-out test image, never seen in training",
+  "file": "photo_fire_30.jpg",
+  "cls": 1
+ },
+ {
+  "kind": "photo",
+  "title": "Photo: smoke (7)",
+  "note": "Held-out test image, never seen in training",
+  "file": "photo_smoke_7.jpg",
+  "cls": 2
+ },
+ {
+  "kind": "photo",
+  "title": "Photo: smoke (40)",
+  "note": "Held-out test image, never seen in training",
+  "file": "photo_smoke_40.jpg",
+  "cls": 2
+ },
+ {
+  "kind": "photo",
+  "title": "Photo: normal scene (3)",
+  "note": "Held-out test image, never seen in training",
+  "file": "photo_normal_3.jpg",
+  "cls": 0
+ },
+ {
+  "kind": "photo",
+  "title": "Photo: normal scene (50)",
+  "note": "Held-out test image, never seen in training",
+  "file": "photo_normal_50.jpg",
+  "cls": 0
+ }
+]

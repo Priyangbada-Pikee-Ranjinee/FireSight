@@ -1,0 +1,13 @@
+method,cls,precision,recall,f1,support
+SVM on DIP features,normal,0.823,0.798,0.81,99
+SVM on DIP features,fire,0.779,0.853,0.814,95
+SVM on DIP features,smoke,0.819,0.77,0.794,100
+SVM on DIP features,macro avg,0.807,0.807,0.806,294
+CNN (MobileNetV3-Small),normal,0.97,0.99,0.98,99
+CNN (MobileNetV3-Small),fire,0.989,0.947,0.968,95
+CNN (MobileNetV3-Small),smoke,0.951,0.97,0.96,100
+CNN (MobileNetV3-Small),macro avg,0.97,0.969,0.969,294
+Fusion CNN + SVM,normal,0.96,0.98,0.97,99
+Fusion CNN + SVM,fire,0.967,0.937,0.952,95
+Fusion CNN + SVM,smoke,0.95,0.96,0.955,100
+Fusion CNN + SVM,macro avg,0.959,0.959,0.959,294
