@@ -10,7 +10,7 @@ WEIGHTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 class FireNetT(nn.Module):
     """Early-fusion temporal classifier. channels: list of window channel indices (see window.CHANNELS)."""
-    def __init__(self, channels, n_classes=2, pretrained=True, cam_layer=8):
+    def __init__(self, channels, n_classes=2, pretrained=True, cam_layer=10):
         super().__init__()
         self.channels = list(channels)
         net = mobilenetv3_small()

@@ -5,9 +5,10 @@ import base64, csv, glob, io, json, os, sys, threading, time, uuid
 import cv2, numpy as np, torch
 from flask import Flask, jsonify, request, send_file, render_template, abort, Response
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
-from fsd.pipeline import Detector
+from fsd.pipeline import Detector, FIRE_HEAT, SMOKE_HEAT, _CAM_ALPHA
 from fsd import window as Wn
 from fsd import img_features as IF
+from fsd import dip_ops as D
 from fsd.model import FireNetT
 
 app = Flask(__name__, static_folder='static', template_folder='templates')
@@ -149,7 +150,8 @@ def job_stages(jid, i):
     x = Wn.build_window(rgb, gray, A, len(rgb) - 1, BASE.gmc)
     with _model_lock:
         cam, p = BASE.model.gradcam(torch.from_numpy(x[None]))
-    st = Detector.stages(rgb[-1], x, cam[0].numpy())
+    cam = Detector.guided_cam(cam[0].numpy(), x, Wn.fire_roi(rgb[-1]), pred_cls=1)
+    st = Detector.stages(rgb[-1], x, cam)
     return jsonify(stages=[dict(name=k, img='data:image/jpeg;base64,' + base64.b64encode(jpeg(cv2.resize(v, (256, 144)), 80)).decode())
                            for k, v in st.items()], prob=float(p[0]))
 
@@ -197,8 +199,17 @@ def image():
             with _model_lock:
                 cam, _ = IMG_CNN.gradcam(xt, cls=cls)
             cam = cv2.resize(cam[0].numpy(), (small.shape[1], small.shape[0]))
-            from fsd.pipeline import IRON
-            a = (cam ** 1.5 * 0.6)[..., None]; cam_img = (small * (1 - a) + IRON[(cam * 255).astype(np.uint8)] * a).astype(np.uint8)
+            pre = IF.preprocess(small)
+            if cls == 1:
+                region = D.fire_color_mask(pre) | D.fire_color_mask_hsv(pre) | D.fire_color_mask_rgb(pre, 150)
+                heat = FIRE_HEAT[(cam * 255).astype(np.uint8)]
+            else:
+                region = IF.smoke_mask(pre)
+                heat = SMOKE_HEAT[(cam * 255).astype(np.uint8)]
+            region = D.morph_clean(region, 3, 1, 2)
+            cam = cam * (region / (region.max() + 1e-6)); cam = cam / (cam.max() + 1e-8)
+            a = (cam ** 1.1 * _CAM_ALPHA)[..., None]
+            cam_img = (small * (1 - a) + heat * a).astype(np.uint8)
     P = np.mean(probs, 0) if probs else np.array([1, 0, 0])
     out['fused'] = [round(float(v), 3) for v in P]; out['label'] = IF.CLASS_NAMES[int((np.array(out['cnn']) if 'cnn' in out else P).argmax())]
     st = IF.stage_images(small)

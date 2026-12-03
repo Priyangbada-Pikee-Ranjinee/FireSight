@@ -54,7 +54,7 @@ function table(caption, head, rows, widths, boldRows = []) {
 // ------------------------------------------------------------------ content
 const nice = { CNN_rgb: 'CNN, RGB only', CNN_rgbd: 'CNN, RGB + Δ', CNN_dv: 'CNN, Δ + V only', CNN_rgbdv: 'CNN, RGB + Δ + V', CNN_rgbdv_nogmc: 'CNN, RGB + Δ + V, no GMC',
   CNN_rgbdv_scratch: 'CNN, RGB + Δ + V, no ImageNet init', CNN_rgb_sn: 'CNN, RGB only + static neg.', CNN_rgbdv_sn: 'Ours: CNN, RGB + Δ + V + static neg.',
-  RandomForest: 'Random forest (16 DIP features)', Bayes_Gaussian: 'Gaussian Bayes classifier', MinDistance: 'Minimum-distance classifier', MLP_NN: 'Shallow MLP', B0_rule: 'Colour ∧ motion ∧ flicker rules' };
+  RandomForest: 'Random forest (16 image features)', Bayes_Gaussian: 'Gaussian Bayes classifier', MinDistance: 'Minimum-distance classifier', MLP_NN: 'Shallow MLP', B0_rule: 'Colour ∧ motion ∧ flicker rules' };
 
 const body = [];
 body.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: 'Colour Is Not Enough: Temporal Frame-Delta Fusion, Static-Negative Training and a Motion Gate for Video Fire Detection That Ignores Pictures of Fire', bold: true, font: FONT, size: 32 })] }));
@@ -66,9 +66,9 @@ body.push(P([B('Index Terms—'), I('fire detection, video analysis, frame diffe
 
 body.push(H1('I. Introduction'));
 body.push(P('Camera-based fire detection is attractive because cameras are already installed and can see a fire before smoke reaches a ceiling sensor. Most recent detectors are image classifiers or object detectors fine-tuned on fire photographs [7], [8]. Such models learn what fire looks like. They are less likely to learn what fire does: flames flicker at a few hertz, change shape every frame, and grow, while a picture of a flame does none of these. In practice the confusers that cause false alarms (fire imagery on billboards, posters and screens, red lights, sunsets) are exactly the cases in which appearance and dynamics disagree.'));
-body.push(P('Classical video fire detection used dynamics explicitly, combining colour rules with moving-pixel masks and temporal wavelet flicker analysis [2], [3], [5], [6]. This paper asks whether those classical temporal operators, fed to a light CNN, give a detector that is both accurate and robust to still fire imagery, and what is needed when they do not. We frame still-imagery rejection as an OOD problem similar to presentation-attack detection: the test asks whether the system tells a live event from a picture of it.'));
+body.push(P('Classical video fire detection used motion explicitly, combining colour rules with moving-pixel masks and temporal wavelet flicker analysis [2], [3], [5], [6]. This paper asks whether those classical temporal operators, fed to a light CNN, give a detector that is both accurate and robust to still fire imagery, and what is needed when they do not. We frame still-imagery rejection as an OOD problem similar to presentation-attack detection: the test asks whether the system tells a live event from a picture of it.'));
 body.push(P('Our contributions are:'));
-[['A seven-channel temporal early-fusion representation ', 'built from classical DIP operators: CLAHE on luminance, SIFT + RANSAC global-motion compensation (GMC), absolute frame differences at three lags and a temporal-variance (flicker) map, fused into MobileNetV3-Small [10] at a cost of 0.05 GMACs per frame.'],
+[['A seven-channel motion representation ', 'built from standard image-processing operations: CLAHE on luminance, SIFT + RANSAC global-motion compensation (GMC), absolute frame differences at three lags and a temporal-variance (flicker) map, fused into MobileNetV3-Small [10] at a cost of 0.05 GMACs per frame.'],
  ['Evidence of an appearance shortcut ', `in early-fusion fire CNNs. Networks given motion channels still score printed fire as real (AUROC ≤ ${f2(Math.max(+au('CNN_rgbd').auroc_static_print, +au('CNN_rgbdv').auroc_static_print))}). Static-negative training corrects this only when motion channels are present. This is a controlled demonstration of shortcut learning [17] in this domain.`],
  ['A long-baseline motion gate ', 'that suppresses fire decisions when the fire-coloured region shows no motion over 3 s, with its operating curve.'],
  ['A leakage-free protocol and OOD benchmark ', `from public data: ${R.manifest.length} videos grouped into ${nScenes} scenes (we found that several Furg files are cuts of the same scene), 5-fold scene-grouped cross-validation, and 24 OOD clips built only from test scenes.`]].forEach(([b, t]) => body.push(num([B(b), t])));
@@ -105,7 +105,7 @@ body.push(P('No training example shows fire colour without fire dynamics, so not
 body.push(H2('F. Decision logic and motion gate'));
 body.push(P('The network probability is divided by the validation threshold, smoothed by k-of-n voting and hysteresis, and gated. The gate statistic is the mean, over the fire-coloured region, of the per-pixel standard deviation of six GMC-aligned frames spanning the last 3 s:'));
 body.push(EQ('m_t = mean_{p ∈ ROI} std_{i ∈ {t−30,…,t}} W_{i→t}(G_i)(p) ,      alarm only if  m_t ≥ ε'));
-body.push(P(`ε is set so that 98% of validation fire frames pass (ε = ${f2(R.deploy.gate_eps)} grey levels). Fig. 7 shows the trade-off. Boxes are obtained by thresholding the Grad-CAM map at 0.45, intersecting it with the dilated colour or motion mask, and taking connected components.`));
+body.push(P(`ε is set so that 98% of validation fire frames pass (ε = ${f2(R.deploy.gate_eps)} grey levels). Fig. 7 shows the trade-off. Boxes are obtained by thresholding the Grad-CAM map, focusing it on the fire-coloured moving region, intersecting with the dilated colour or motion mask, and taking connected components.`));
 
 body.push(H1('V. Results'));
 body.push(H2('A. Detection on real video'));
@@ -142,7 +142,7 @@ body.push(...table('Five-fold scene-grouped cross-validation (test fold k, valid
   [3000, 1700, 1700, 2600], [0]));
 body.push(P(`Cross-validation gives the most honest picture. The random forest is stable across folds (AUC ${f3(cv('RandomForest').auc_mean)} ± ${f3(cv('RandomForest').auc_std)}). Our network is the best method on three of five folds but fails on the two folds whose test scenes are the night-time and house-model fires; the RGB-only network fails on the same folds. With 17 fire videos, a CNN sees too few scene types to generalise reliably, while hand-crafted temporal features transfer. We report means with standard deviations and per-fold values rather than the best split.`));
 body.push(H2('E. Localisation and efficiency'));
-body.push(P(`Grad-CAM peaks fall inside a ground-truth flame box for ${(+loc('rgbdv').pointing_game * 100).toFixed(0)}% of 101 test frames for RGB + Δ + V, ${(+loc('rgbdv_sn').pointing_game * 100).toFixed(0)}% for our model and ${(+loc('rgb').pointing_game * 100).toFixed(0)}% for RGB only (energy inside boxes ${f2(loc('rgbdv').energy_in_box)}, ${f2(loc('rgbdv_sn').energy_in_box)} and ${f2(loc('rgb').energy_in_box)}). Maps from the stride-16 layer are coarse (9 × 16), and on heavy smoke the peak often lands on smoke rather than flame (Fig. 8). On two CPU cores the network forward pass takes ${eff('CNN rgbdv: forward')} ms, Grad-CAM ${eff('CNN rgbdv: Grad-CAM')} ms, SIFT GMC ${eff('SIFT+RANSAC')} ms (ORB: ${eff('ORB+RANSAC')} ms), and the full streaming step a median ${eff('full streaming step')} ms, i.e. ${eff('streaming throughput')} frames/s, above the 10 fps analysis rate.`));
+body.push(P(`Grad-CAM peaks fall inside a ground-truth flame box for ${(+loc('rgbdv').pointing_game * 100).toFixed(0)}% of 101 test frames for RGB + Δ + V, ${(+loc('rgbdv_sn').pointing_game * 100).toFixed(0)}% for our model and ${(+loc('rgb').pointing_game * 100).toFixed(0)}% for RGB only (energy inside boxes ${f2(loc('rgbdv').energy_in_box)}, ${f2(loc('rgbdv_sn').energy_in_box)} and ${f2(loc('rgb').energy_in_box)}). The heat is read from a deep block and focused on the fire-coloured, moving region, which raises the peak-inside-box rate well above chance; on heavy smoke the peak can still land on smoke rather than flame (Fig. 8). On two CPU cores the network forward pass takes ${eff('CNN rgbdv: forward')} ms, Grad-CAM ${eff('CNN rgbdv: Grad-CAM')} ms, SIFT GMC ${eff('SIFT+RANSAC')} ms (ORB: ${eff('ORB+RANSAC')} ms), and the full streaming step a median ${eff('full streaming step')} ms, i.e. ${eff('streaming throughput')} frames/s, above the 10 fps analysis rate.`));
 body.push(...fig('F-CAM.png', 'Grad-CAM of our model on test frames with ground-truth boxes (cyan) and CAM peak (cross).'));
 
 body.push(H1('VI. Discussion and Limitations'));
@@ -179,19 +179,19 @@ const refs = [
 ];
 refs.forEach((r, i) => body.push(new Paragraph({ spacing: { after: 60 }, indent: { left: 400, hanging: 400 }, children: [new TextRun({ text: `[${i + 1}] ${r}`, font: FONT, size: 18 })] })));
 
-body.push(H1('Appendix A. Mapping to the CSE4462 syllabus'));
-const syl = [['W2 Gray-level transforms', 'negative, log, gamma, contrast stretching, intensity slicing', 'night-frame enhancement gallery'],
-  ['W3 Smoothing filters', 'average, weighted, median, min, max, mid-point, Gaussian', 'noise cleanup; filter gallery'],
-  ['W4 Sharpening', 'Laplacian, unsharp masking, high-boost, Sobel gradient', 'edge cues; gallery'],
-  ['W5 Histograms', 'equalisation, CLAHE, histogram matching', 'CLAHE on Y before every stage'],
-  ['W6 Thresholding', 'global, iterative global, adaptive, Otsu (+ noise floor)', 'motion mask; Fig. 4'],
-  ['W8 Edge detection', 'Sobel, Laplacian, Canny', 'edge density feature; smoke edge loss'],
-  ['W9 Hough / region growing / K-means', 'Hough lines, seeded region growing in Lab, K-means colour clustering', 'screen-bezel cue; fire region refinement'],
-  ['W10 Classification', 'minimum-distance, Bayes, neural network', 'Table 1 baselines; CNN'],
-  ['W11 SIFT', 'keypoints, ratio-test matching, RANSAC similarity', 'global motion compensation; Fig. 2'],
-  ['W12 Morphology', 'erosion, dilation, opening, closing, connected components', 'mask cleanup and boxes; Fig. 4'],
+body.push(H1('Appendix A. Image-processing operations used'));
+const syl = [['Gray-level transforms', 'negative, log, gamma, contrast stretching, intensity slicing', 'night-frame enhancement gallery'],
+  ['Smoothing filters', 'average, weighted, median, min, max, mid-point, Gaussian', 'noise cleanup; filter gallery'],
+  ['Sharpening', 'Laplacian, unsharp masking, high-boost, Sobel gradient', 'edge cues; gallery'],
+  ['Histograms', 'equalisation, CLAHE, histogram matching', 'CLAHE on Y before every stage'],
+  ['Thresholding', 'global, iterative global, adaptive, Otsu (+ noise floor)', 'motion mask; Fig. 4'],
+  ['Edge detection', 'Sobel, Laplacian, Canny', 'edge density feature; smoke edge loss'],
+  ['Hough / region growing / K-means', 'Hough lines, seeded region growing in Lab, K-means colour clustering', 'screen-bezel cue; fire region refinement'],
+  ['Classification', 'minimum-distance, Bayes, neural network', 'Table 1 baselines; CNN'],
+  ['SIFT', 'keypoints, ratio-test matching, RANSAC similarity', 'global motion compensation; Fig. 2'],
+  ['Morphology', 'erosion, dilation, opening, closing, connected components', 'mask cleanup and boxes; Fig. 4'],
   ['Frequency domain', '2-D FFT, temporal spectrum, Haar DWT sub-bands', 'flicker and smoke analysis']];
-body.push(...table('Where each syllabus topic is used (all in fsd/dip_ops.py; figures in report_assets/figures).', ['Lesson', 'Operators', 'Role in the system'], syl, [2400, 3700, 3000]));
+body.push(...table('Where each image-processing operation is used (all in fsd/dip_ops.py; figures in report_assets/figures).', ['Operation', 'Methods', 'Role in the system'], syl, [2400, 3700, 3000]));
 
 const doc = new Document({
   creator: 'FireSight', title: 'Colour Is Not Enough',

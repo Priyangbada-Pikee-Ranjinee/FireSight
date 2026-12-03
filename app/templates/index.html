@@ -11,9 +11,9 @@
 <body>
 <header class="masthead">
   <div class="brand">
-    <p class="kicker">CSE 4462 · Digital Image Processing Lab</p>
+    <p class="kicker">Fire &amp; smoke detection</p>
     <h1 class="wordmark">FireSight</h1>
-    <p class="lede">Tells fire, smoke and normal scenes apart in photos — and in video, tells a real fire from a picture of one.</p>
+    <p class="lede">Finds fire and smoke in photos and video — and tells a real fire from a picture of one.</p>
   </div>
   <ul class="stats" aria-label="Headline results">
     <li><b>96.9%</b><span>photo accuracy, fire · smoke · normal</span></li>
@@ -123,16 +123,16 @@
   </div>
   <div class="ev-grid ev-second">
     <figure><figcaption>Photos: fire / smoke / normal on 294 held-out images (per class)</figcaption><div id="t-img" class="tbl"></div></figure>
-    <figure><figcaption>Photos: hand-crafted DIP features vs CNN (test accuracy)</figcaption><div id="t-img2" class="tbl"></div></figure>
+    <figure><figcaption>Photos: hand-built features vs CNN (test accuracy)</figcaption><div id="t-img2" class="tbl"></div></figure>
   </div>
   <div class="ev-grid ev-second">
     <figure><figcaption>Five-fold cross-validation, scenes never shared between folds</figcaption><div id="t-cv" class="tbl"></div></figure>
-    <figure><figcaption>What this means</figcaption><p class="ev-note" id="ev-note">The hand-crafted DIP features are the most stable detector on this 40-video dataset. Giving a CNN frame deltas is not enough on its own: it keeps relying on colour until it is also trained on still fire images labelled “no fire”. The motion gate stops printed fire from raising alarms for every model. Fire replayed on a screen really moves, so no method here rejects it.</p></figure>
+    <figure><figcaption>What this means</figcaption><p class="ev-note" id="ev-note">The hand-built features are the most stable detector on this 40-video dataset. Giving a CNN frame differences is not enough on its own: it keeps relying on colour until it is also trained on still fire images labelled “no fire”. The motion gate stops printed fire from raising alarms for every model. Fire replayed on a screen really moves, so no method here rejects it.</p></figure>
   </div>
 </section>
 
 <footer class="foot">
-  <p>CSE4462 Digital Image Processing Lab, ULAB · Data: Furg-Fire (Steffens et al., 2015) and Intel IoT sample videos.</p>
+  <p>FireSight · Data: Furg-Fire (Steffens et al., 2015) and Intel IoT sample videos.</p>
 </footer>
 <script src="/static/app.js"></script>
 </body>

@@ -6,7 +6,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support, a
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fsd import img_features as F, dip_ops as D
 from fsd.model import FireNetT
-from fsd.pipeline import IRON
+from fsd.pipeline import Detector, FIRE_HEAT, SMOKE_HEAT, _CAM_ALPHA
 from scripts.image_cnn import to_tensor
 FIG, TAB = 'report_assets/figures', 'report_assets/tables'
 plt.rcParams.update({'font.size': 8, 'figure.dpi': 160}); CN = ['normal', 'fire', 'smoke']
@@ -45,7 +45,15 @@ def main():
     fig, ax = plt.subplots(2, 6, figsize=(12, 4.2))
     for j, i in enumerate(picks2):
         x = te['x224'][i]; c = int(y[i]); cam, p = m.gradcam(to_tensor(x[None]), cls=c); cam = cam[0].numpy()
-        a = (cam ** 1.5 * 0.6)[..., None]; ov = (x * (1 - a) + IRON[(cam * 255).astype(np.uint8)] * a).astype(np.uint8)
+        if c == 1:
+            region = D.morph_clean(D.fire_color_mask(x) | D.fire_color_mask_hsv(x) | D.fire_color_mask_rgb(x, 150), 3, 1, 2)
+            heat = FIRE_HEAT[(cam * 255).astype(np.uint8)]
+        else:
+            region = D.morph_clean(F.smoke_mask(x), 3, 1, 2)
+            heat = SMOKE_HEAT[(cam * 255).astype(np.uint8)]
+        cam = cam * (region / (region.max() + 1e-6)); cam = cam / (cam.max() + 1e-8)
+        a = (cam ** 1.1 * _CAM_ALPHA)[..., None]
+        ov = (x * (1 - a) + heat * a).astype(np.uint8)
         ax[0, j].imshow(x); ax[0, j].set_title(f'true: {CN[c]}', fontsize=7); ax[1, j].imshow(ov); ax[1, j].set_title(f'Grad-CAM for {CN[c]}, p={float(p[0]):.2f}', fontsize=7)
         ax[0, j].axis('off'); ax[1, j].axis('off')
     fig.tight_layout(); fig.savefig(f'{FIG}/F-IMG-CAM.png', bbox_inches='tight'); plt.close(fig)
