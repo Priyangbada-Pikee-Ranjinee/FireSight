@@ -5,7 +5,8 @@ import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scripts.evaluate import load_ckpt
 from scripts.train import VideoStore
-from fsd.pipeline import IRON
+from fsd.pipeline import Detector, IRON
+from fsd import window as Wn
 FIG = 'report_assets/figures'
 plt.rcParams.update({'font.size': 8, 'figure.dpi': 160})
 
@@ -19,7 +20,8 @@ def main(ckpt='ckpts/rgbdv_sn.pt'):
     for j, (v, t) in enumerate(picks):
         z = np.load(f'data/videos/{v}.npz'); boxes = json.loads(str(z['boxes']))
         x, _ = store.window(v, t, meta['gmc']); cam, p = m.gradcam(torch.from_numpy(x[None])); cam = cam[0].numpy()
-        rgb = z['rgb'][t].copy(); heat = IRON[(cam * 255).astype(np.uint8)]; a = (cam ** 1.5 * 0.6)[..., None]
+        rgb = z['rgb'][t].copy(); cam = Detector.guided_cam(cam, x, Wn.fire_roi(rgb), pred_cls=1)
+        heat = IRON[(cam * 255).astype(np.uint8)]; a = (cam ** 1.5 * 0.6)[..., None]
         ov = (rgb * (1 - a) + heat * a).astype(np.uint8)
         for bx, by, bw, bh in boxes[t]:
             cv2.rectangle(ov, (int(bx), int(by)), (int(bx + bw), int(by + bh)), (0, 255, 255), 1)

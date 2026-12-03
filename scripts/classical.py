@@ -1,4 +1,4 @@
-"""Classical recognition baselines on hand-crafted features (CSE4462 Week 10).
+"""Classical recognition baselines on hand-built features.
 B0 rule  |  Minimum-distance classifier  |  Gaussian Bayes classifier  |  Random Forest  |  MLP (shallow NN)
 Writes report_assets/tables/T-CLASSICAL.csv and data/preds/<method>.npz (per-frame scores)."""
 import csv, json, os, sys

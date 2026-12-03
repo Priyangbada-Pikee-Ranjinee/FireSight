@@ -1431,20 +1431,20 @@
   {
    "model": "rgbdv_sn",
    "frames": "101",
-   "pointing_game": "0.327",
-   "energy_in_box": "0.148"
+   "pointing_game": "0.584",
+   "energy_in_box": "0.341"
   },
   {
    "model": "rgbdv",
    "frames": "101",
-   "pointing_game": "0.545",
-   "energy_in_box": "0.161"
+   "pointing_game": "0.624",
+   "energy_in_box": "0.347"
   },
   {
    "model": "rgb",
    "frames": "101",
-   "pointing_game": "0.277",
-   "energy_in_box": "0.093"
+   "pointing_game": "0.703",
+   "energy_in_box": "0.349"
   }
  ],
  "cv": [

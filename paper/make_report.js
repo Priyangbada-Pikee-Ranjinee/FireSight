@@ -70,11 +70,11 @@ B_.push(new Paragraph({ children: [new PageBreak()] }));
 
 // ------------------------------------------------------------------ abstract
 B_.push(H1('Abstract'));
-B_.push(P(`I built a complete digital image processing pipeline that classifies an image as fire, smoke or normal. Each image is enhanced with CLAHE on the luminance channel and a 3×3 median filter, then segmented with a YCbCr fire-colour rule and a grey, low-texture smoke rule, cleaned with morphological opening and closing, and split into regions with connected-component analysis. From the masks and the whole image I extract 55 colour, shape, texture and frequency features and compare six classifiers from the course (minimum distance, Bayes, k-NN, SVM, random forest, MLP) with a fine-tuned MobileNetV3-Small CNN. On ${IMGD.find((r) => r.set === 'test (clean)').total} held-out test images of the public DeepQuestAI Fire-Smoke dataset, after removing near-duplicate images with a perceptual hash, the best hand-crafted pipeline (SVM) reaches ${pc(svm.test_acc)} accuracy and the CNN reaches ${pc(cnnT.acc)} (${pc(cnnO.acc)} on the official test set, against 85% reported by the dataset authors). CLAHE + median preprocessing improved five of the six classical classifiers (all except k-NN). As an extension I applied the same ideas to video: frame differencing with SIFT-based camera-shake removal and a motion gate stop printed pictures of fire from raising alarms, which a single-image method cannot do. A web application demonstrates photo, video, webcam and stream input with every intermediate output visible.`));
+B_.push(P(`I built a complete image-processing pipeline that classifies an image as fire, smoke or normal. Each image is enhanced with CLAHE on the luminance channel and a 3×3 median filter, then segmented with a YCbCr fire-colour rule and a grey, low-texture smoke rule, cleaned with morphological opening and closing, and split into regions with connected-component analysis. From the masks and the whole image I extract 55 colour, shape, texture and frequency features and compare six classifiers (minimum distance, Bayes, k-NN, SVM, random forest, MLP) with a fine-tuned MobileNetV3-Small CNN. On ${IMGD.find((r) => r.set === 'test (clean)').total} held-out test images of the public DeepQuestAI Fire-Smoke dataset, after removing near-duplicate images with a perceptual hash, the best hand-built pipeline (SVM) reaches ${pc(svm.test_acc)} accuracy and the CNN reaches ${pc(cnnT.acc)} (${pc(cnnO.acc)} on the official test set, against 85% reported by the dataset authors). CLAHE + median preprocessing improved five of the six classical classifiers (all except k-NN). As an extension I applied the same ideas to video: frame differencing with SIFT-based camera-shake removal and a motion gate stop printed pictures of fire from raising alarms, which a single-image method cannot do. A web application demonstrates photo, video, webcam and stream input with every intermediate output visible.`));
 
 // ------------------------------------------------------------------ 1 problem
 B_.push(H1('1. Problem Definition'));
-B_.push(P('Fire detection by cameras is useful because cameras are already everywhere and can see flames or smoke before a ceiling detector reacts. The lab problem asks for a DIP pipeline that detects and recognises fire and smoke in images, separates them from normal scenes, and is evaluated with suitable metrics.'));
+B_.push(P('Fire detection by cameras is useful because cameras are already everywhere and can see flames or smoke before a ceiling detector reacts. The task is to build an image-processing pipeline that detects fire and smoke in images, separates them from normal scenes, and is evaluated with suitable metrics.'));
 B_.push(H2('1.1 What is known'));
 B_.push(...list([
   [B('Input: '), 'a colour (RGB) image of any size, taken in uncontrolled conditions (web photos: different cameras, exposure, compression and resolution).'],
@@ -90,7 +90,7 @@ B_.push(...list([
   'For the video extension: whether a fire is live (moving) or a still picture of fire, and how quickly an alarm is raised.',
 ]));
 B_.push(H2('1.3 Constraints and approach'));
-B_.push(P('The solution must use DIP techniques explicitly and should run on an ordinary laptop. I therefore built the classical pipeline first (enhancement → segmentation → features → classical recognition), so every step can be shown and explained, and then added a small CNN (1.5 M parameters) as the neural-network classifier and for comparison. Course outcome CO1 is covered by the preprocessing and analysis of outputs (Sections 3.2, 5.2), CO2 by segmentation, feature extraction, recognition and evaluation (Sections 3.3–3.6, 5).'));
+B_.push(P('The solution should use image-processing methods explicitly and run on an ordinary laptop. I therefore built the classical pipeline first (enhancement → segmentation → features → recognition), so every step can be shown and explained, and then added a small CNN (1.5 M parameters) as the neural-network classifier and for comparison.'));
 B_.push(...fig('F-BLOCK.png', 'Overall pipeline. Top: the single-image pipeline that answers the lab problem. Bottom: the video extension.'));
 
 // ------------------------------------------------------------------ 2 dataset
@@ -100,7 +100,7 @@ B_.push(P(['I used the ', B('DeepQuestAI Fire-Smoke-Dataset'), ' (github.com/Dee
 B_.push(P(['Web-scraped datasets often contain the same picture more than once. I computed a 64-bit ', B('difference hash (dHash)'), ' for every image: shrink to 9×8 grey pixels and record whether each pixel is brighter than its right neighbour. Two images with hashes differing in at most 4 bits were treated as near-duplicates. Test images that duplicated a training image were removed, because otherwise the test would measure memory rather than recognition. When I looked at the 6 flagged test images, 4 were true copies of training images and 2 were mostly-dark pictures that the hash cannot tell apart; removing those 2 cannot make the results look better. Duplicates inside the training set were collapsed into one image before a stratified 85/15 train/validation split.']));
 B_.push(...table('Image dataset after duplicate checking.', ['Set', 'Total', 'Normal', 'Fire', 'Smoke'],
   IMGD.map((r) => [r.set, r.total, r.Neutral, r.Fire, r.Smoke]), [3700, 1200, 1200, 1200, 1200]));
-B_.push(P('All images are stored twice: letterboxed to 256 px on the long side for the DIP pipeline (the aspect ratio is kept, so shapes are not distorted) and resized to 224 × 224 for the CNN.'));
+B_.push(P('All images are stored twice: letterboxed to 256 px on the long side for the classical pipeline (the aspect ratio is kept, so shapes are not distorted) and resized to 224 × 224 for the CNN.'));
 B_.push(H2('2.2 Video dataset (extension)'));
 B_.push(P(['For the video extension I used ', B('Furg-Fire-Dataset'), ' (github.com/steffensbola/furg-fire-dataset; 23 videos with a hand-drawn box around every flame in every frame) and ', B('Intel IoT DevKit sample videos'), ' (github.com/intel-iot-devkit/sample-videos; 17 real non-fire indoor and street scenes). I resampled all 40 videos to 10 frames per second (by timestamp, never by copying frames) and 256 × 144 pixels, giving 20,328 labelled frames. While checking the videos I found that several Furg files are cuts of the same scene (for example house2/house3), so I split the data by scene rather than by file: 18 training, 6 validation and 7 test scenes, with a check that no scene appears in two splits.']));
 B_.push(P('From the test scenes only, I also generated 24 ten-second "fake fire" clips: a still fire frame held steady (printed fire), the same with hand shake, a still fire poster pasted into a live street scene, and a playing fire video pasted in as if on a screen. The correct answer for all of them is "no fire".'));
@@ -110,7 +110,7 @@ B_.push(H1('3. Methodology'));
 B_.push(H2('3.1 Why this approach'));
 B_.push(P('Colour alone is the classic first cue for fire, but red objects and skin pass colour rules, and smoke has almost no colour at all. I therefore combine three kinds of evidence: colour (where fire is distinctive), region shape after segmentation (fire regions are ragged, smoke regions are large and smooth), and texture and frequency content (smoke removes fine detail). Hand-crafted features keep every decision explainable, and comparing them with a CNN shows how much a learned representation adds.'));
 B_.push(H2('3.2 Preprocessing'));
-B_.push(P('I tested the gray-level transforms, smoothing filters, sharpening filters and histogram methods from Weeks 2–5 and kept those that measurably helped.'));
+B_.push(P('I tested gray-level transforms, smoothing filters, sharpening filters and histogram methods, and kept those that measurably helped.'));
 B_.push(...list([
   [B('Gray-level transforms. '), 'Negative s = 255 − r; log s = c·log(1 + r); power-law (gamma) s = 255·(r/255)^γ; contrast stretching between the 2nd and 98th percentiles; intensity-level slicing of [200, 255]. Gamma < 1 and log brighten dark night scenes; slicing isolates the brightest flame cores (Figure 2).'],
   [B('Smoothing. '), 'Average, weighted (1-2-1), median, minimum, maximum, mid-point and Gaussian filters on an image with 5% salt-and-pepper noise (Figure 3). The 3×3 median filter gave 35.8 dB PSNR, against 25.9 dB for the average filter and 26.9 dB for Gaussian σ = 1, because the median rejects impulse values instead of spreading them. I therefore use a 3×3 median to remove JPEG speckle without blurring flame edges.'],
@@ -135,7 +135,7 @@ B_.push(P('Otsu\'s method chooses the threshold that maximises the between-class
 B_.push(...fig('F-IMG-STAGES.png', 'Segmentation stages for a normal, a fire and a smoke test image: input, CLAHE + median, YCbCr fire mask, grey low-texture smoke mask, dark channel, cleaned masks (fire red, smoke blue) and connected-component boxes.'));
 B_.push(P('Figure 6 also shows two weaknesses that I return to in Section 6: skin passes the fire colour rule (normal image), and a grey road passes the smoke rule (smoke image). This is why the masks are used as features for a classifier rather than as the final answer.'));
 B_.push(...fig('F-P7_thresholding.png', 'Global, Otsu and adaptive thresholding of a frame-difference image. The histogram is unimodal, which is why Otsu needs a noise floor here.', 6.2));
-B_.push(...fig('F-P9_kmeans_region_hough.png', 'Other segmentation methods from Week 9: K-means colour clustering, region growing from fire seeds, and Hough lines (which find a screen\'s straight edges).', 5.8));
+B_.push(...fig('F-P9_kmeans_region_hough.png', 'Other segmentation methods: K-means colour clustering, region growing from fire seeds, and Hough lines (which find a screen\'s straight edges).', 5.8));
 B_.push(...fig('F-P11_morphology_cca.png', 'Morphology on a fire mask: erosion, dilation, opening, closing and connected-component boxes (green) against the ground-truth flame box (cyan).', 5.8));
 B_.push(H2('3.4 Feature extraction'));
 B_.push(P('Each image is described by 55 numbers:'));
@@ -147,7 +147,7 @@ B_.push(...list([
   [B('Edges and frequency (7): '), 'Canny edge density, mean Sobel gradient magnitude, Haar-wavelet high-frequency to low-frequency energy ratio, dark-channel mean and 90th percentile, fraction of very bright pixels (V > 240) and fraction of grey pixels (S < 40).'],
 ]));
 B_.push(H2('3.5 Recognition'));
-B_.push(P('Features are standardised (zero mean, unit variance, fitted on the training set only). I compare the classifiers from Week 10 and some stronger ones:'));
+B_.push(P('Features are standardised (zero mean, unit variance, fitted on the training set only). I compare several classifiers:'));
 B_.push(...list([
   [B('Minimum-distance classifier: '), 'assign the class whose mean feature vector is nearest (Euclidean).'],
   [B('Gaussian Bayes classifier: '), 'assume each feature is Gaussian within a class and pick the class with the highest posterior.'],
@@ -163,7 +163,7 @@ B_.push(P('All choices (features, classifier settings, the best CNN epoch) were 
 B_.push(H2('3.7 Extension: video and pictures of fire'));
 B_.push(P('A single image cannot tell a real fire from a photograph of one. A video can, because real flames flicker. For every frame t I compute grey frame differences at lags 1, 2 and 4 and the temporal variance over the last 5 frames:'));
 B_.push(EQ('Δ_k = | G_t − W(G_{t−k}) |,      V = (1/5) Σ ( W(G_{t−i}) − Ḡ )²'));
-B_.push(P('Differencing is a temporal high-pass filter: anything static cancels, while flicker survives. Before differencing, camera shake is removed (W) by matching SIFT keypoints between frames (Week 11), keeping matches that pass Lowe\'s ratio test, and fitting a similarity transform with RANSAC. These four motion channels are stacked with the RGB image into a 7-channel CNN, which I also trained with synthetic "still fire" examples labelled no-fire. Finally, a motion gate suppresses the alarm when the fire-coloured region has almost no motion over the last 3 seconds (Figures 10 and 11).'));
+B_.push(P('Differencing is a temporal high-pass filter: anything static cancels, while flicker survives. Before differencing, camera shake is removed (W) by matching SIFT keypoints between frames, keeping matches that pass Lowe\'s ratio test, and fitting a similarity transform with RANSAC. These four motion channels are stacked with the RGB image into a 7-channel CNN, which I also trained with synthetic "still fire" examples labelled no-fire. Finally, a motion gate suppresses the alarm when the fire-coloured region has almost no motion over the last 3 seconds (Figures 10 and 11).'));
 B_.push(...fig('F-P6_delta_stack.png', 'Video input channels for a real fire, smoke and fire, a printed (static) fire and a normal scene. The printed fire has fire colour but almost no temporal signal.', 6.0));
 B_.push(...fig('F-P10_sift_gmc.png', 'SIFT matches between frames t−4 and t of a hand-held video; the frame difference before and after SIFT + RANSAC motion compensation (mean drops from 20.1 to 7.6 grey levels).', 6.2));
 
@@ -176,7 +176,7 @@ B_.push(...table('Software and hardware.', ['Item', 'Used'], [
   ['Hardware', `2-core CPU, no GPU (all results in this report); a Kaggle GPU notebook is included for longer training`]], [2400, 6700]));
 B_.push(P('The code is organised as a small package so that the notebook, the experiments and the web app all call the same functions:'));
 B_.push(...list([
-  [B('fsd/dip_ops.py: '), 'every classical operator, each tagged with the syllabus week it comes from.'],
+  [B('fsd/dip_ops.py: '), 'every classical image-processing operator, grouped by topic.'],
   [B('fsd/img_features.py: '), 'preprocessing, fire and smoke masks, the 55 features and the stage images.'],
   [B('fsd/window.py, fsd/pipeline.py: '), 'video channels, motion gate and the streaming detector.'],
   [B('scripts/: '), 'dataset building, experiments, figures; notebooks/FireSmoke_DIP_Lab.ipynb: the executed step-by-step notebook.'],
@@ -202,8 +202,8 @@ B_.push(...table('Parameters and why they were chosen.', ['Parameter', 'Value', 
 // ------------------------------------------------------------------ 5 results
 B_.push(H1('5. Experimental Results'));
 B_.push(H2('5.1 Fire / smoke / normal classification'));
-const methods = [['MinDistance', 'Minimum-distance (DIP features)'], ['Bayes_Gaussian', 'Gaussian Bayes (DIP features)'], ['kNN_k5', 'k-NN, k = 5 (DIP features)'],
-  ['RandomForest', 'Random forest (DIP features)'], ['MLP_NN', 'MLP (DIP features)'], ['SVM_RBF', 'SVM, RBF (DIP features)']];
+const methods = [['MinDistance', 'Minimum-distance (image features)'], ['Bayes_Gaussian', 'Gaussian Bayes (image features)'], ['kNN_k5', 'k-NN, k = 5 (image features)'],
+  ['RandomForest', 'Random forest (image features)'], ['MLP_NN', 'MLP (image features)'], ['SVM_RBF', 'SVM, RBF (image features)']];
 B_.push(...table('Classification results. Clean test set = 294 images; official test set = 300 images.', ['Method', 'Validation acc.', 'Test acc.', 'Test macro-F1', 'Official test acc.'],
   [...methods.map(([k, n]) => { const r = icl(k); return [n, f3(r.val_acc), f3(r.test_acc), f3(r.test_macroF1), f3(r.test_official_acc)]; }),
    ['CNN, MobileNetV3-Small', f3(icnn('CNN', 'val').acc), f3(cnnT.acc), f3(cnnT.macroF1), f3(cnnO.acc)],
@@ -216,22 +216,22 @@ B_.push(...fig('F-IMG-CAM.png', 'Grad-CAM of the CNN on test images: it focuses 
 B_.push(...fig('F-IMG-ERRORS.png', 'Test images the fused model got wrong. Most errors are fire ↔ smoke on images that contain both.', 6.0));
 B_.push(H2('5.2 Does preprocessing help?'));
 B_.push(...table('Test accuracy with and without CLAHE + median preprocessing (same features and classifiers).', ['Classifier', 'No preprocessing', 'CLAHE + median', 'Change'],
-  methods.map(([k, n]) => { const a = +icl(k, 'none').test_acc, b = +icl(k).test_acc; return [n.replace(' (DIP features)', ''), f3(a), f3(b), (b - a >= 0 ? '+' : '') + (100 * (b - a)).toFixed(1) + ' pts']; }),
+  methods.map(([k, n]) => { const a = +icl(k, 'none').test_acc, b = +icl(k).test_acc; return [n.replace(' (image features)', ''), f3(a), f3(b), (b - a >= 0 ? '+' : '') + (100 * (b - a)).toFixed(1) + ' pts']; }),
   [3400, 1900, 1900, 1900]));
-B_.push(...fig('F-IMG-FEAT-ABL.png', 'Left: the 15 most important DIP features (random forest). Right: test accuracy with and without preprocessing.', 6.3));
+B_.push(...fig('F-IMG-FEAT-ABL.png', 'Left: the 15 most important image features (random forest). Right: test accuracy with and without preprocessing.', 6.3));
 B_.push(H2('5.3 Segmentation quality'));
 B_.push(P(`On ${SEG.frames} test frames of the Furg videos, which have hand-drawn flame boxes, ${pc(SEG.mask_pixels_inside_gt_box)} of the fire-mask pixels lie inside a true flame box, and the mask touches the flame in ${pc(SEG.frames_with_mask_hit)} of frames. The mask covers only ${pc(SEG.gt_box_fraction_covered)} of each box, which is expected: boxes are rectangles that include dark gaps and smoke, while the colour rule only marks flame pixels. So the fire mask is precise but conservative.`));
 B_.push(H2('5.4 Video extension results'));
-B_.push(P(`On the 7 held-out video scenes, all methods detected all three test fires. The hand-crafted features with a random forest reached frame-level AUC ${f3(main('RandomForest').auc)} and F1 ${f3(main('RandomForest').f1)}; my 7-channel CNN reached AUC ${f3(main('CNN_rgbdv_sn').auc)} and raised its first alarm ${f2(main('CNN_rgbdv_sn').delay_s)} s after the fire appeared. With five-fold cross-validation by scene, the random forest was the most stable (AUC ${f3(cv('RandomForest').auc_mean)} ± ${f3(cv('RandomForest').auc_std)}), while the CNNs varied a lot between folds (${f3(cv('rgbdv_sn').auc_mean)} ± ${f3(cv('rgbdv_sn').auc_std)}) because 40 videos are few for a neural network.`));
+B_.push(P(`On the 7 held-out video scenes, all methods detected all three test fires. The hand-built features with a random forest reached frame-level AUC ${f3(main('RandomForest').auc)} and F1 ${f3(main('RandomForest').f1)}; my 7-channel CNN reached AUC ${f3(main('CNN_rgbdv_sn').auc)} and raised its first alarm ${f2(main('CNN_rgbdv_sn').delay_s)} s after the fire appeared. With five-fold cross-validation by scene, the random forest was the most stable (AUC ${f3(cv('RandomForest').auc_mean)} ± ${f3(cv('RandomForest').auc_std)}), while the CNNs varied a lot between folds (${f3(cv('rgbdv_sn').auc_mean)} ± ${f3(cv('rgbdv_sn').auc_std)}) because 40 videos are few for a neural network.`));
 B_.push(...table('Can the system tell real fire from fake fire? AUROC between real test fire frames and each fake-fire set (1 = always ranks the real fire higher, 0.5 = cannot tell).', ['Method', 'Printed fire', 'Printed, shaky', 'Poster in scene', 'Fire on a screen'],
-  [['CNN_rgb', 'CNN, colour only'], ['CNN_rgbdv', 'CNN, colour + motion channels'], ['CNN_rgbdv_sn', 'CNN, colour + motion + still-fire training'], ['CNN_dv', 'CNN, motion channels only'], ['RandomForest', 'Random forest, DIP features']]
+  [['CNN_rgb', 'CNN, colour only'], ['CNN_rgbdv', 'CNN, colour + motion channels'], ['CNN_rgbdv_sn', 'CNN, colour + motion + still-fire training'], ['CNN_dv', 'CNN, motion channels only'], ['RandomForest', 'Random forest, image features']]
     .map(([k, n]) => { const r = aur(k); return [n, f2(r.auroc_static_print), f2(r.auroc_static_shake), f2(r.auroc_poster), f2(r.auroc_screen_replay)]; }), [3700, 1350, 1350, 1350, 1350], [2]));
 B_.push(P(`The motion gate removes every alarm on printed fire (${ood('CNN_rgbdv_sn', 'static_print')} → ${ood('CNN_rgbdv_sn +gate', 'static_print')} of clips alarmed) and reduces shaky prints to ${ood('CNN_rgbdv_sn +gate', 'static_shake')}, while keeping ${pc(gate.fire_frames_kept)} of real-fire frames. Fire playing on a screen is not rejected by any method (Figure 16).`));
 B_.push(...fig('F-OOD.png', 'Fire probability over time on three fake-fire clips. Shaded: motion gate closed. On the shaky print, colour-only models stay near 0.9 while the model trained with still-fire examples stays near 0.1.', 6.2));
 B_.push(H2('5.5 Speed'));
-B_.push(P(`On a 2-core laptop-class CPU the image pipeline takes about 0.15 s per photo including all DIP stages and Grad-CAM. For video, the CNN forward pass takes ${eff('CNN rgbdv: forward')} ms, SIFT motion compensation ${eff('SIFT+RANSAC')} ms (ORB: ${eff('ORB+RANSAC')} ms), and the whole streaming step ${eff('full streaming step')} ms, i.e. ${eff('streaming throughput')} frames per second, faster than the 10 fps it needs.`));
+B_.push(P(`On a 2-core laptop-class CPU the image pipeline takes about 0.15 s per photo including all processing stages and Grad-CAM. For video, the CNN forward pass takes ${eff('CNN rgbdv: forward')} ms, SIFT motion compensation ${eff('SIFT+RANSAC')} ms (ORB: ${eff('ORB+RANSAC')} ms), and the whole streaming step ${eff('full streaming step')} ms, i.e. ${eff('streaming throughput')} frames per second, faster than the 10 fps it needs.`));
 B_.push(H2('5.6 Web application'));
-B_.push(P('FireSight (python app/server.py) lets the examiner upload a photo and see the class, the CNN and SVM probabilities, the Grad-CAM heat map and all DIP stages; or play a video, webcam or OBS/RTMP stream and watch a fire-score timeline that can be clicked to inspect the pipeline at any moment (Figures 17 and 18).'));
+B_.push(P('FireSight (python app/server.py) lets the examiner upload a photo and see the class, the CNN and SVM probabilities, the Grad-CAM heat map and every processing stage; or play a video, webcam or OBS/RTMP stream and watch a fire-score timeline that can be clicked to inspect the pipeline at any moment (Figures 17 and 18).'));
 B_.push(...fig('F-APP-photo.png', 'Photo mode: a held-out test image classified as fire, with probabilities and pipeline stages.', 6.0));
 B_.push(...fig('F-APP-poster.png', 'Video mode: a fire poster in a street scene. The fire-colour score is high, but the motion gate marks it as a still image (violet band) and no alarm is raised.', 6.0));
 
@@ -243,14 +243,14 @@ B_.push(...list([
   [B('Smoke is detected through what it removes. '), 'Smoke behaves like a spatial low-pass filter: GLCM homogeneity rises and Haar high-frequency energy and edge density fall where smoke covers the scene (the Canny edges disappear under smoke in the notebook’s edge gallery). This frequency-domain view explains why texture features (LBP, GLCM) rank high in Figure 15.'],
   [B('Otsu needs a bimodal histogram. '), 'It works on the Cr channel of a fire image, where flame and background form two peaks, but on frame differences of a still scene the histogram has a single noise peak and Otsu would split noise. The noise floor fixes this.'],
   [B('Morphology turns pixels into objects. '), 'Opening removes specks smaller than the structuring element, closing joins the broken parts of a flame, and connected components give region shape. Fire regions have low circularity and extent (ragged), which the random forest uses.'],
-  [B('Why the CNN wins on images. '), `It learns colour, texture and context together from millions of ImageNet images before seeing any fire. It reached ${pc(cnnT.acc)} against ${pc(svm.test_acc)} for the best hand-crafted pipeline. The DIP features are still valuable: they are interpretable, fast, need no GPU and were the more reliable choice on the small video dataset.`],
+  [B('Why the CNN wins on images. '), `It learns colour, texture and context together from millions of ImageNet images before seeing any fire. It reached ${pc(cnnT.acc)} against ${pc(svm.test_acc)} for the best hand-built pipeline. The image features are still valuable: they are interpretable, fast, need no GPU and were the more reliable choice on the small video dataset.`],
   [B('Most errors are fire ↔ smoke. '), 'Many smoke photos also show small flames and many fire photos show thick smoke, so a single label is sometimes ambiguous (Figure 14).'],
   [B('Time is the missing cue in single images. '), 'A photo of a fire and a fire look identical in one frame. Frame differencing (a temporal high-pass filter) and the motion gate solve this for printed fire and posters. Interestingly, simply giving the CNN motion channels was not enough: it kept relying on colour until it was also trained on still fire images labelled no-fire.'],
 ]));
 
 // ------------------------------------------------------------------ 7-9
 B_.push(H1('7. Conclusion'));
-B_.push(P(`I designed and implemented a complete DIP pipeline for fire and smoke detection: CLAHE and median preprocessing, YCbCr fire and grey-texture smoke segmentation with Otsu thresholding, morphology and connected components, 55 colour, shape, texture and frequency features, and six classical classifiers plus a CNN. The best hand-crafted pipeline classifies fire, smoke and normal images with ${pc(svm.test_acc)} accuracy, and the fine-tuned CNN reaches ${pc(cnnT.acc)}, above the published baseline for this dataset. Preprocessing improved five of the six classical classifiers; only k-NN, which compares raw feature distances, lost 1 point. The video extension shows that temporal processing lets the system ignore pictures of fire, something no single-image method can do.`));
+B_.push(P(`I designed and implemented a complete image-processing pipeline for fire and smoke detection: CLAHE and median preprocessing, YCbCr fire and grey-texture smoke segmentation with Otsu thresholding, morphology and connected components, 55 colour, shape, texture and frequency features, and six classical classifiers plus a CNN. The best hand-built pipeline classifies fire, smoke and normal images with ${pc(svm.test_acc)} accuracy, and the fine-tuned CNN reaches ${pc(cnnT.acc)}, above the published baseline for this dataset. Preprocessing improved five of the six classical classifiers; only k-NN, which compares raw feature distances, lost 1 point. The video extension shows that temporal processing lets the system ignore pictures of fire, something no single-image method can do.`));
 B_.push(H1('8. Limitations'));
 B_.push(...list([
   'The image dataset is web photos. Real CCTV images (low resolution, night, infrared, compression) may perform worse.',
@@ -290,14 +290,14 @@ B_.push(H1('References'));
  'DeepQuestAI, "Fire-Smoke-Dataset," GitHub repository, 2019. https://github.com/DeepQuestAI/Fire-Smoke-Dataset',
  'R. C. Gonzalez and R. E. Woods, Digital Image Processing, 4th ed. Pearson, 2018.',
 ].forEach((r, i) => B_.push(new Paragraph({ spacing: { after: 60 }, indent: { left: 440, hanging: 440 }, children: [run(`[${i + 1}] ${r}`, { size: 20 })] })));
-B_.push(H1('Appendix A. Where each lab topic is used'));
-B_.push(...table('Course topics and their role in this project.', ['Lab topic', 'Operators implemented', 'Role'], [
-  ['Week 1 basics', 'reading, channels, ROI, colour conversion', 'loading, RGB/HSV/YCbCr/grey channels'], ['Week 2 gray-level transforms', 'negative, log, gamma, contrast stretch, intensity slicing', 'night enhancement; bright-core slicing (Fig. 2)'],
-  ['Week 3 smoothing', 'average, weighted, median, min, max, mid-point, Gaussian', '3×3 median in the pipeline (Fig. 3)'], ['Week 4 sharpening', 'Laplacian, unsharp, high-boost, Sobel', 'compared, Sobel used as a feature (Fig. 4)'],
-  ['Week 5 histograms', 'equalisation, CLAHE, matching', 'CLAHE on Y in the pipeline (Fig. 5)'], ['Week 6 thresholding', 'global, iterative, adaptive, Otsu', 'motion and colour masks (Fig. 7)'],
-  ['Week 8 edges', 'Sobel, Laplacian, Canny', 'edge-density and gradient features'], ['Week 9 Hough, region growing, K-means', 'Hough lines, seeded region growing, K-means', 'compared segmentations; screen-edge cue (Fig. 8)'],
-  ['Week 10 classification', 'minimum distance, Bayes, neural networks', 'Table 4 classifiers and the CNN'], ['Week 11 SIFT', 'keypoints, ratio test, RANSAC', 'camera-shake removal in video (Fig. 11)'],
-  ['Week 12 morphology', 'erosion, dilation, opening, closing, connected components', 'mask cleanup, region shape, boxes (Fig. 9)'], ['Frequency domain', 'Haar DWT, FFT, temporal spectrum', 'smoke high-frequency loss; flicker'],
+B_.push(H1('Appendix A. Where each image-processing topic is used'));
+B_.push(...table('Topics and their role in this project.', ['Topic', 'Operators implemented', 'Role'], [
+  ['Basics', 'reading, channels, ROI, colour conversion', 'loading, RGB/HSV/YCbCr/grey channels'], ['Gray-level transforms', 'negative, log, gamma, contrast stretch, intensity slicing', 'night enhancement; bright-core slicing (Fig. 2)'],
+  ['Smoothing', 'average, weighted, median, min, max, mid-point, Gaussian', '3×3 median in the pipeline (Fig. 3)'], ['Sharpening', 'Laplacian, unsharp, high-boost, Sobel', 'compared, Sobel used as a feature (Fig. 4)'],
+  ['Histograms', 'equalisation, CLAHE, matching', 'CLAHE on Y in the pipeline (Fig. 5)'], ['Thresholding', 'global, iterative, adaptive, Otsu', 'motion and colour masks (Fig. 7)'],
+  ['Edges', 'Sobel, Laplacian, Canny', 'edge-density and gradient features'], ['Hough, region growing, K-means', 'Hough lines, seeded region growing, K-means', 'compared segmentations; screen-edge cue (Fig. 8)'],
+  ['Classification', 'minimum distance, Bayes, neural networks', 'Table 4 classifiers and the CNN'], ['SIFT', 'keypoints, ratio test, RANSAC', 'camera-shake removal in video (Fig. 11)'],
+  ['Morphology', 'erosion, dilation, opening, closing, connected components', 'mask cleanup, region shape, boxes (Fig. 9)'], ['Frequency domain', 'Haar DWT, FFT, temporal spectrum', 'smoke high-frequency loss; flicker'],
 ], [2500, 3600, 3000]));
 B_.push(H1('Appendix B. How to run'));
 B_.push(...list([

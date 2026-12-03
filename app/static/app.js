@@ -139,7 +139,7 @@ async function runPhoto(src) {
   setLabels('photo'); $('r-eps').textContent = fmtP(r.fused); $('r-ms').textContent = `${r.ms.toFixed(0)} ms`;
   $('stage-t').textContent = 'this photo'; $('rec').hidden = true;
   const names = ['No fire or smoke', 'Fire', 'Smoke'], st = ['normal', 'fire', 'smoke'][i];
-  const agree = r.svm ? (r.svm.indexOf(Math.max(...r.svm)) === i ? 'The DIP-feature SVM agrees.' : `The DIP-feature SVM says ${['normal', 'fire', 'smoke'][r.svm.indexOf(Math.max(...r.svm))]}.`) : '';
+  const agree = r.svm ? (r.svm.indexOf(Math.max(...r.svm)) === i ? 'The feature-based SVM agrees.' : `The feature-based SVM says ${['normal', 'fire', 'smoke'][r.svm.indexOf(Math.max(...r.svm))]}.`) : '';
   setVerdict(st, names[i], `CNN is ${Math.round(P[i] * 100)}% sure. ${agree}`, [['Fire', P[1], COL.fire], ['Smoke', P[2], COL.smoke], ['Normal', P[0], COL.normal]]);
   $('stage-grid').innerHTML = r.stages.map((s) => `<li><img src="${s.img}" alt="${s.name}"><span>${s.name}</span></li>`).join('');
 }
@@ -177,10 +177,10 @@ $('cam-btn').addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------- evidence tables
-const LBL = { video: ['Fire probability', 'Live motion in fire region', 'Gate threshold', 'Processing'], photo: ['CNN', 'SVM on DIP features', 'Fused (mean)', 'Processing'] };
+const LBL = { video: ['Fire probability', 'Live motion in fire region', 'Gate threshold', 'Processing'], photo: ['CNN', 'SVM on image features', 'Fused (mean)', 'Processing'] };
 function setLabels(mode) { ['l-p', 'l-lm', 'l-eps', 'l-ms'].forEach((id, k) => { $(id).textContent = LBL[mode][k]; }); }
 const nice = { 'CNN_rgbdv_sn': 'Ours: deltas + still-fire negatives', 'rgbdv_sn': 'Ours: deltas + still-fire negatives', 'rgb': 'RGB-only CNN', 'CNN_rgb_sn': 'RGB-only + still-fire negatives', 'CNN_rgbdv': 'RGB + deltas + variance (CNN)', 'CNN_rgb': 'RGB-only CNN', 'CNN_rgbd': 'RGB + deltas (CNN)', 'CNN_dv': 'Deltas only (CNN)',
-  'CNN_rgbdv_nogmc': 'Ours without motion compensation', 'CNN_rgbdv_scratch': 'Ours without ImageNet pretraining', 'RandomForest': 'Random forest, hand-crafted features',
+  'CNN_rgbdv_nogmc': 'Ours without motion compensation', 'CNN_rgbdv_scratch': 'Ours without ImageNet pretraining', 'RandomForest': 'Random forest, hand-built features',
   'Bayes_Gaussian': 'Bayes classifier', 'MinDistance': 'Minimum-distance classifier', 'MLP_NN': 'Shallow neural net', 'B0_rule': 'Colour + motion rules' };
 const label = (m) => { const g = m.endsWith(' +gate'); const b = g ? m.slice(0, -6) : m; return (nice[b] || b) + (g ? ', with motion gate' : ''); };
 const fmt = (v) => (v === '' || v == null || isNaN(+v)) ? (v ?? '–') : (Number.isInteger(+v) ? v : (+v).toFixed(+v >= 10 ? 1 : 2));

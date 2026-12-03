@@ -32,7 +32,7 @@ def main():
     os.makedirs('data/preds', exist_ok=True)
     # ---- CNN predictions (cached)
     preds = {}
-    for ck in sorted(c for c in glob.glob('ckpts/*.pt') if not re.search(r'_f\d\.pt$', c)):   # CV folds are scored by cv_report.py
+    for ck in sorted(c for c in glob.glob('ckpts/*.pt') if not re.search(r'_f\d\.pt$', c) and not os.path.basename(c).startswith('img')):   # CV folds are scored by cv_report.py; img_* is the 3-class image model
         name = 'CNN_' + os.path.basename(ck)[:-3]
         cache = f'data/preds/{name}.npz'
         if not os.path.exists(cache) or os.path.getmtime(cache) < os.path.getmtime(ck):
@@ -108,6 +108,7 @@ def main():
     fig.tight_layout(); fig.savefig(f'{FIG}/F-GATE.png', bbox_inches='tight'); plt.close(fig)
     # ---- Grad-CAM pointing game on test fire frames
     loc = []
+    from fsd.pipeline import Detector
     for ck in ['ckpts/rgbdv_sn.pt', 'ckpts/rgbdv.pt', 'ckpts/rgb.pt']:
         if not os.path.exists(ck): continue
         m, meta = load_ckpt(ck); hits, energy, n = 0, [], 0
@@ -116,6 +117,7 @@ def main():
             for t in [int(t) for t in T[v] if boxes[int(t)]][::4]:
                 x, _ = store.window(v, t, meta['gmc'])
                 cam, p = m.gradcam(torch.from_numpy(x[None])); cam = cam[0].numpy()
+                cam = Detector.guided_cam(cam, x, Wn.fire_roi(z['rgb'][t]), pred_cls=1)   # same guidance as the app
                 mask = np.zeros_like(cam, bool)
                 for bx, by, bw, bh in boxes[t]:
                     mask[int(by):int(by + bh) + 1, int(bx):int(bx + bw) + 1] = True

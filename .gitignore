@@ -10,3 +10,7 @@ data/images/*.npz
 ckpts/*_f[0-9].pt
 app/uploads/
 logs/
+
+# AI agent / planning artifacts (local only, not part of submission)
+.kilo/
+plans/

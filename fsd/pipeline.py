@@ -7,7 +7,12 @@ from . import window as Wn
 from .model import FireNetT
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IRON = cv2.applyColorMap(np.arange(256, dtype=np.uint8)[:, None], cv2.COLORMAP_INFERNO)[:, 0, ::-1]  # RGB LUT
+IRON = cv2.applyColorMap(np.arange(256, dtype=np.uint8)[:, None], cv2.COLORMAP_INFERNO)[:, 0, ::-1]  # RGB LUT (legacy)
+# Green heat for fire, blue heat for smoke — contrast strongly with orange fire / grey smoke
+_G = np.arange(256, dtype=np.float32)
+FIRE_HEAT = np.stack([(_G * 0.45).astype(np.uint8), _G.astype(np.uint8), (_G * 0.4).astype(np.uint8)], 1)   # dark green -> light green
+SMOKE_HEAT = np.stack([(_G * 0.35).astype(np.uint8), (_G * 0.6).astype(np.uint8), _G.astype(np.uint8)], 1)   # dark blue -> light blue
+_CAM_ALPHA = 0.72   # clearly visible but still lets the scene through
 
 
 class StreamSmoother:
@@ -62,10 +67,13 @@ class Detector:
             p = float(torch.softmax(self.model(xt), 1)[0, 1])
         s = float(np.clip(0.5 * p / max(self.cfg['threshold'], 1e-6), 0, 1))
         alarm = self.smooth(s if gate_ok else 0.0)
-        cam = None
+        cam, cam_cls = None, None
         if want_cam and (s > 0.5 or alarm):
-            cam = self.model.gradcam(xt)[0][0].numpy()
-        boxes = self.boxes_from(cam, roi, x) if cam is not None else []
+            cam, _ = self.model.gradcam(xt, cls=1)
+            cam = cam[0].numpy()
+            cam = self.guided_cam(cam, x, roi, pred_cls=1)
+            cam_cls = 1
+        boxes = self.boxes_from(cam, roi, x, pred_cls=1) if cam is not None else []
         if alarm: state = 'FIRE'
         elif not gate_ok and cf > 0.001: state = 'STATIC FIRE-LIKE (suppressed)'
         else: state = 'NORMAL'
@@ -74,10 +82,28 @@ class Detector:
         return res
 
     @staticmethod
-    def boxes_from(cam, roi, x):
+    def guided_cam(cam, x, roi, pred_cls=1, smoke_roi=None):
+        """Focus the CAM on the detected fire/smoke region so the highlight lands on it.
+
+        pred_cls: 1 = fire (use YCbCr fire-colour ROI + motion), 2 = smoke (use low-saturation
+        low-texture smoke ROI + slow edge-decay). A tight guide is applied before renormalising,
+        then the peak is kept on the detected region so fire/smoke is always highlighted."""
+        motion = (x[4] * Wn.DSCALE > 8)
+        if pred_cls == 2 and smoke_roi is not None:
+            region = ((smoke_roi > 0) | motion).astype(np.float32)
+        else:
+            region = ((roi > 0) | motion).astype(np.float32)
+        guide = region / (region.max() + 1e-6)                  # tight binary -> no blur, keeps heat on fire/smoke
+        cam = cam * guide                                       # drop heat on static background
+        return cam / (cam.max() + 1e-8)
+
+    @staticmethod
+    def boxes_from(cam, roi, x, pred_cls=1, smoke_roi=None):
         motion = (x[4] * Wn.DSCALE > 8).astype(np.uint8)
-        hot = (cam > 0.45).astype(np.uint8)
-        m = hot & ((cv2.dilate(roi, np.ones((7, 7), np.uint8)) > 0) | (motion > 0)).astype(np.uint8)
+        region = ((smoke_roi > 0) if pred_cls == 2 and smoke_roi is not None else (roi > 0)).astype(np.uint8)
+        region = cv2.dilate(region, np.ones((7, 7), np.uint8)) > 0
+        hot = (cam > 0.30).astype(np.uint8)                  # guided CAM is tighter, lower threshold
+        m = hot & ((region) | (motion > 0)).astype(np.uint8)
         m = D.morph_clean(m * 255, 5, 1, 2)
         return [b['bbox'] for b in D.connected_blobs(m, 25)]
 
@@ -86,11 +112,14 @@ class Detector:
     def render(frame_rgb, res, size=(640, 360), banner=True):
         out = cv2.resize(frame_rgb, size, interpolation=cv2.INTER_LINEAR)
         sx, sy = size[0] / 256, size[1] / 144
-        if res.get('cam') is not None and res['state'] == 'FIRE':
-            cam = cv2.resize(res['cam'], size); heat = IRON[(cam * 255).astype(np.uint8)]
-            a = (np.clip(cam, 0, 1) ** 1.5 * 0.65)[..., None]
+        cls_col = {'FIRE': (34, 160, 34), 'SMOKE': (40, 130, 220), 'NORMAL': (63, 125, 110)}.get(res['state'], (107, 91, 168))
+        cam = res.get('cam')
+        if cam is not None and res['state'] in ('FIRE', 'SMOKE'):
+            cam = cv2.resize(cam, size)
+            heat = FIRE_HEAT[(cam * 255).astype(np.uint8)] if res['state'] == 'FIRE' else SMOKE_HEAT[(cam * 255).astype(np.uint8)]
+            a = (np.clip(cam, 0, 1) ** 1.1 * _CAM_ALPHA)[..., None]
             out = (out * (1 - a) + heat * a).astype(np.uint8)
-        col = {'FIRE': (214, 51, 30), 'NORMAL': (63, 125, 110)}.get(res['state'], (107, 91, 168))
+        col = cls_col
         for x, y, w, h in res.get('boxes', []):
             cv2.rectangle(out, (int(x * sx), int(y * sy)), (int((x + w) * sx), int((y + h) * sy)), col, 2)
         if banner:

@@ -55,12 +55,12 @@ CNN_rgbdv_scratch +gate,poster,6,0.5,0.281
 CNN_rgbdv_scratch +gate,screen_replay,6,0.5,0.389
 CNN_rgbdv_scratch +gate,static_print,6,0.0,0.0
 CNN_rgbdv_scratch +gate,static_shake,6,0.0,0.0
-CNN_rgbdv_sn,poster,6,0.67,0.517
-CNN_rgbdv_sn,screen_replay,6,0.83,0.576
-CNN_rgbdv_sn,static_print,6,0.83,0.781
-CNN_rgbdv_sn,static_shake,6,0.83,0.688
-CNN_rgbdv_sn +gate,poster,6,0.5,0.326
-CNN_rgbdv_sn +gate,screen_replay,6,0.83,0.576
+CNN_rgbdv_sn,poster,6,0.67,0.503
+CNN_rgbdv_sn,screen_replay,6,0.83,0.559
+CNN_rgbdv_sn,static_print,6,0.83,0.764
+CNN_rgbdv_sn,static_shake,6,0.67,0.562
+CNN_rgbdv_sn +gate,poster,6,0.5,0.337
+CNN_rgbdv_sn +gate,screen_replay,6,0.83,0.594
 CNN_rgbdv_sn +gate,static_print,6,0.0,0.0
 CNN_rgbdv_sn +gate,static_shake,6,0.0,0.0
 B0_rule,poster,6,0.17,0.045
@@ -71,12 +71,12 @@ B0_rule +gate,poster,6,0.17,0.045
 B0_rule +gate,screen_replay,6,0.83,0.399
 B0_rule +gate,static_print,6,0.0,0.0
 B0_rule +gate,static_shake,6,0.0,0.0
-MinDistance,poster,6,0.17,0.08
-MinDistance,screen_replay,6,0.83,0.465
+MinDistance,poster,6,0.17,0.09
+MinDistance,screen_replay,6,0.83,0.472
 MinDistance,static_print,6,0.0,0.0
 MinDistance,static_shake,6,0.0,0.0
-MinDistance +gate,poster,6,0.17,0.08
-MinDistance +gate,screen_replay,6,0.83,0.465
+MinDistance +gate,poster,6,0.17,0.09
+MinDistance +gate,screen_replay,6,0.83,0.472
 MinDistance +gate,static_print,6,0.0,0.0
 MinDistance +gate,static_shake,6,0.0,0.0
 Bayes_Gaussian,poster,6,0.5,0.365
@@ -87,19 +87,19 @@ Bayes_Gaussian +gate,poster,6,0.5,0.281
 Bayes_Gaussian +gate,screen_replay,6,1.0,0.569
 Bayes_Gaussian +gate,static_print,6,0.0,0.0
 Bayes_Gaussian +gate,static_shake,6,0.0,0.0
-RandomForest,poster,6,0.33,0.274
-RandomForest,screen_replay,6,0.67,0.382
+RandomForest,poster,6,0.33,0.24
+RandomForest,screen_replay,6,0.83,0.476
 RandomForest,static_print,6,0.0,0.0
-RandomForest,static_shake,6,0.17,0.097
-RandomForest +gate,poster,6,0.33,0.222
-RandomForest +gate,screen_replay,6,0.67,0.382
+RandomForest,static_shake,6,0.33,0.153
+RandomForest +gate,poster,6,0.33,0.229
+RandomForest +gate,screen_replay,6,0.83,0.476
 RandomForest +gate,static_print,6,0.0,0.0
-RandomForest +gate,static_shake,6,0.0,0.0
-MLP_NN,poster,6,0.83,0.764
-MLP_NN,screen_replay,6,1.0,0.628
-MLP_NN,static_print,6,0.17,0.16
-MLP_NN,static_shake,6,0.33,0.26
-MLP_NN +gate,poster,6,0.67,0.486
-MLP_NN +gate,screen_replay,6,1.0,0.628
+RandomForest +gate,static_shake,6,0.17,0.021
+MLP_NN,poster,6,0.83,0.74
+MLP_NN,screen_replay,6,1.0,0.625
+MLP_NN,static_print,6,0.17,0.153
+MLP_NN,static_shake,6,0.33,0.247
+MLP_NN +gate,poster,6,0.67,0.479
+MLP_NN +gate,screen_replay,6,1.0,0.625
 MLP_NN +gate,static_print,6,0.0,0.0
 MLP_NN +gate,static_shake,6,0.0,0.0
