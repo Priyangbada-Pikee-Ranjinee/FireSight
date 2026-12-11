@@ -12,11 +12,12 @@ from fsd import dip_ops as D
 from fsd.model import FireNetT
 
 app = Flask(__name__, static_folder='static', template_folder='templates')
-app.config['MAX_CONTENT_LENGTH'] = 300 * 1024 * 1024
+MAX_MB = int(os.environ.get('FIRESIGHT_MAX_MB', 2048))          # largest upload, in MB
+app.config['MAX_CONTENT_LENGTH'] = MAX_MB * 1024 * 1024
 UP = os.path.join(ROOT, 'app', 'uploads'); os.makedirs(UP, exist_ok=True)
 SAMPLES = os.path.join(ROOT, 'app', 'samples')
 JOBS, LIVE = {}, {}
-MAX_S = float(os.environ.get('FIRESIGHT_MAX_SECONDS', 60))
+MAX_S = float(os.environ.get('FIRESIGHT_MAX_SECONDS', 600))   # longest video analysed, in seconds
 torch.set_num_threads(max(1, os.cpu_count() - 0))
 _model_lock = threading.Lock()
 BASE = Detector()   # loads weights once; jobs clone lightweight state
@@ -85,6 +86,11 @@ def start_job(source, name):
     job = dict(id=jid, name=name, source=source, status='running', cancel=False, records=[], frames=[], raw=[], gray=[], A=[],
                out_mp4=os.path.join(UP, f'{jid}_annotated.mp4'), truncated=False)
     JOBS[jid] = job; threading.Thread(target=run_job, args=(job,), daemon=True).start(); return jid
+
+
+@app.errorhandler(413)
+def too_large(e):
+    return jsonify(error=f'This file is larger than {MAX_MB} MB. Use a shorter clip or record in 720p.'), 413
 
 
 @app.route('/')
