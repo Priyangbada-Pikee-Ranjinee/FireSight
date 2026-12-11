@@ -102,14 +102,21 @@ def draw_smoke(img, sm, banner_h=0):
 
 
 def resolve_youtube(url):
-    """Turn a YouTube page link (video or live) into a direct stream address OpenCV can read, using yt-dlp."""
+    """Turn a YouTube page link (video or live) into a direct stream address OpenCV can read, using yt-dlp.
+    Audio is not needed, so video-only formats are fine; mp4/H.264 up to 720p is preferred because OpenCV reads it best."""
     import yt_dlp
-    opts = dict(quiet=True, no_warnings=True, noplaylist=True, format='best[height<=720][vcodec!=none]/best[vcodec!=none]/best')
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-    direct = info.get('url') or next((f['url'] for f in reversed(info.get('formats') or []) if f.get('vcodec') not in (None, 'none')), None)
-    if not direct: raise RuntimeError('no playable video stream found')
-    return direct, info.get('title') or url
+    base = dict(quiet=True, no_warnings=True, noplaylist=True, no_color=True)
+    with yt_dlp.YoutubeDL(base) as ydl:                      # no format filter: just list what YouTube offers
+        info = ydl.extract_info(url, download=False, process=True)
+    fmts = [f for f in (info.get('formats') or []) if f.get('url') and f.get('vcodec') not in (None, 'none')
+            and (f.get('height') or 0) > 0 and f.get('protocol') not in ('mhtml',)]
+    if not fmts:
+        raise RuntimeError('YouTube offered no video formats. Install Deno (winget install DenoLand.Deno) and update yt-dlp')
+    def rank(f):
+        h = f.get('height') or 0
+        return (h <= 720, 'avc' in (f.get('vcodec') or ''), f.get('ext') == 'mp4', h if h <= 720 else -h)
+    best = max(fmts, key=rank)
+    return best['url'], info.get('title') or url
 
 
 def decode_image(buf):
@@ -219,7 +226,9 @@ def run():
             except ImportError:
                 return jsonify(error='YouTube links need yt-dlp. Stop the app and run: .venv\\Scripts\\python.exe -m pip install yt-dlp'), 400
             except Exception as e:
-                return jsonify(error=f'Could not open that YouTube link ({type(e).__name__}: {str(e)[:150]}). Try another video or update yt-dlp.'), 400
+                import re as _re
+                msg = _re.sub(r'\x1b\[[0-9;]*m', '', str(e))[:200]
+                return jsonify(error=f'Could not open that YouTube link: {msg}'), 400
         return jsonify(job=start_job(u, name))
     return jsonify(error='Send a file, a sample name or a stream URL.'), 400
 

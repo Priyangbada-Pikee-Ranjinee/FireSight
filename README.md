@@ -2,7 +2,7 @@
 
 **CSE 4462 Digital Image Processing Lab, open-ended lab, ULAB.**
 Group: Priyangbada Pikee Ranjinee (233014097), Muhammad As-Adur Rahman Sajid (233014037),
-Abu Bakor Siddiq (233014151), Shahriar Tanveer (233014009). Supervisor: Dewan Ahmed Muhtasim.
+Abu Bakor Siddiq (233014151), Shahriar Tanveer (233014009). Lecturer: Dewan Ahmed Muhtasim.
 
 Classifies photos as **fire, smoke or normal** with a classical DIP pipeline
 (CLAHE + median → YCbCr fire and grey-texture smoke segmentation → morphology and connected components →
@@ -19,6 +19,10 @@ fine-tuned MobileNetV3-Small CNN, and extends the same ideas to video to tell re
 | CLAHE + median preprocessing | improved 5 of 6 classical classifiers |
 | Video motion gate | printed-fire clips that alarm: 83% → 0%; 98.1% of real-fire frames kept |
 | Speed on a 2-core CPU | 0.15 s per photo; 24.2 fps for video |
+
+**Try it without installing anything:**
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Priyangbada-Pikee-Ranjinee/FireSight/blob/main/notebooks/FireSight_Live_Demo.ipynb)
+— click **Runtime → Run all**; after 2–3 minutes the last cell prints a public link to the full app.
 
 Report: `paper/CSE4462_FireSmoke_Lab_Report.docx` · Notebook: `notebooks/FireSmoke_DIP_Lab.ipynb`
 
