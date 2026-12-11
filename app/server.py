@@ -227,8 +227,12 @@ def run():
                 return jsonify(error='YouTube links need yt-dlp. Stop the app and run: .venv\\Scripts\\python.exe -m pip install yt-dlp'), 400
             except Exception as e:
                 import re as _re
-                msg = _re.sub(r'\x1b\[[0-9;]*m', '', str(e))[:200]
-                return jsonify(error=f'Could not open that YouTube link: {msg}'), 400
+                msg = _re.sub(r'\x1b\[[0-9;]*m', '', str(e))
+                if 'not a bot' in msg or 'Sign in' in msg:
+                    return jsonify(error='YouTube blocked this server ("confirm you are not a bot"). This happens on cloud machines '
+                                         'such as Google Colab. Run the app on your own laptop for YouTube links, or download the '
+                                         'video and use the Video tab.'), 400
+                return jsonify(error=f'Could not open that YouTube link: {msg[:200]}'), 400
         return jsonify(job=start_job(u, name))
     return jsonify(error='Send a file, a sample name or a stream URL.'), 400
 
