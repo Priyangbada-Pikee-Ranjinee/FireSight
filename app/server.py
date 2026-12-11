@@ -101,6 +101,17 @@ def draw_smoke(img, sm, banner_h=0):
     return img
 
 
+def resolve_youtube(url):
+    """Turn a YouTube page link (video or live) into a direct stream address OpenCV can read, using yt-dlp."""
+    import yt_dlp
+    opts = dict(quiet=True, no_warnings=True, noplaylist=True, format='best[height<=720][vcodec!=none]/best[vcodec!=none]/best')
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    direct = info.get('url') or next((f['url'] for f in reversed(info.get('formats') or []) if f.get('vcodec') not in (None, 'none')), None)
+    if not direct: raise RuntimeError('no playable video stream found')
+    return direct, info.get('title') or url
+
+
 def decode_image(buf):
     """Decode an uploaded photo to BGR. OpenCV handles JPG/PNG/BMP/WEBP; Pillow covers AVIF (and others) if OpenCV cannot."""
     im = cv2.imdecode(buf, cv2.IMREAD_COLOR)
@@ -201,7 +212,15 @@ def run():
     if data.get('url'):
         u = data['url'].strip()
         if not u.split('://')[0] in ('rtmp', 'rtsp', 'http', 'https'): return jsonify(error='Stream URLs must start with rtmp://, rtsp:// or http(s)://'), 400
-        return jsonify(job=start_job(u, u))
+        name = u
+        if any(h in u for h in ('youtube.com/', 'youtu.be/')):
+            try:
+                u, name = resolve_youtube(u)
+            except ImportError:
+                return jsonify(error='YouTube links need yt-dlp. Stop the app and run: .venv\\Scripts\\python.exe -m pip install yt-dlp'), 400
+            except Exception as e:
+                return jsonify(error=f'Could not open that YouTube link ({type(e).__name__}: {str(e)[:150]}). Try another video or update yt-dlp.'), 400
+        return jsonify(job=start_job(u, name))
     return jsonify(error='Send a file, a sample name or a stream URL.'), 400
 
 
