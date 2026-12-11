@@ -1,8 +1,10 @@
+# Python 3.10, 3.11 or 3.12
 torch>=2.2
 torchvision>=0.17
 opencv-contrib-python-headless>=4.9
 numpy>=1.26
-scikit-learn>=1.4,<1.11
+# Same version the saved SVM was trained with (avoids version warnings)
+scikit-learn==1.9.1
 scikit-image>=0.22
 matplotlib>=3.8
 pandas>=2.0
