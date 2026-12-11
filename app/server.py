@@ -41,7 +41,7 @@ IMG_MEAN = np.array([0.485, 0.456, 0.406], np.float32); IMG_STD = np.array([0.22
 
 def new_detector():
     d = Detector.__new__(Detector); d.cfg, d.model, d.gmc, d.variant = BASE.cfg, BASE.model, BASE.gmc, BASE.variant; d.reset()
-    d.smk = []   # recent smoke probabilities for this video (1 s window)
+    d.smk = []   # recent photo-CNN probabilities [normal, fire, smoke] for this video (1 s window)
     return d
 
 
@@ -53,6 +53,11 @@ SMOKE_WIN = 10      # frames averaged (1 s at 10 fps)
 SMOKE_ON = 0.6      # averaged smoke probability that raises the smoke flag
 SMOKE_BOX = 0.4     # draw smoke regions above this probability
 SMOKE_COL = (90, 170, 235)
+# Fire confirmation: the video CNN's threshold is set low (high recall), so on unusual footage
+# (aerial, moving camera, brown/orange scenes) it can fire on motion alone. An alarm is kept only if
+# the photo CNN, averaged over 1 s, also sees fire (>= 0.2) or fire+smoke together (>= 0.8).
+CONFIRM_FIRE = 0.2
+CONFIRM_FIRE_SMOKE = 0.8
 
 
 def frame_scene_probs(rgb):
@@ -65,14 +70,23 @@ def frame_scene_probs(rgb):
 
 def smoke_step(det, rgb, small):
     """Smoke result for one video frame: 1-s averaged probability, flag and smoke-region boxes (256x144 coords)."""
-    if IMG_CNN is None: return dict(smoke=0.0, smoke_raw=0.0, smoke_alarm=False, sboxes=[])
+    if IMG_CNN is None: return dict(smoke=0.0, smoke_raw=0.0, smoke_alarm=False, sboxes=[], photo_fire=1.0, confirmed=True)
     pc = frame_scene_probs(rgb)
-    det.smk.append(float(pc[2])); del det.smk[:-SMOKE_WIN]
-    avg = float(np.mean(det.smk)); boxes = []
+    det.smk.append(pc); del det.smk[:-SMOKE_WIN]
+    m3 = np.mean(det.smk, 0); avg = float(m3[2]); boxes = []
+    confirmed = bool(m3[1] >= CONFIRM_FIRE or m3[1] + m3[2] >= CONFIRM_FIRE_SMOKE)
     if avg >= SMOKE_BOX:
         m = D.morph_clean(IF.smoke_mask(IF.preprocess(small)), 5, 1, 2)
         boxes = [list(map(int, b['bbox'])) for b in D.connected_blobs(m, 150)][:6]
-    return dict(smoke=round(avg, 3), smoke_raw=round(float(pc[2]), 3), smoke_alarm=avg >= SMOKE_ON, sboxes=boxes)
+    return dict(smoke=round(avg, 3), smoke_raw=round(float(pc[2]), 3), smoke_alarm=avg >= SMOKE_ON, sboxes=boxes,
+                photo_fire=round(float(m3[1]), 3), confirmed=confirmed)
+
+
+def confirm_fire(r, sm):
+    """Drop a fire alarm that the photo CNN does not support (see CONFIRM_FIRE)."""
+    if r['alarm'] and not sm['confirmed']:
+        r.update(alarm=False, state='NORMAL (not confirmed)', boxes=[], cam=None)
+    return r
 
 
 def draw_smoke(img, sm, banner_h=0):
@@ -85,6 +99,18 @@ def draw_smoke(img, sm, banner_h=0):
         cv2.rectangle(img, (6, y0 - 20), (14 + 11 * len(txt), y0 + 6), SMOKE_COL, -1)
         cv2.putText(img, txt, (10, y0), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
     return img
+
+
+def decode_image(buf):
+    """Decode an uploaded photo to BGR. OpenCV handles JPG/PNG/BMP/WEBP; Pillow covers AVIF (and others) if OpenCV cannot."""
+    im = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+    if im is not None: return im
+    try:
+        from PIL import Image, ImageOps
+        pim = ImageOps.exif_transpose(Image.open(io.BytesIO(buf.tobytes()))).convert('RGB')
+        return cv2.cvtColor(np.asarray(pim), cv2.COLOR_RGB2BGR)
+    except Exception:
+        return None
 
 
 def jpeg(rgb, q=85):
@@ -106,7 +132,7 @@ def run_job(job):
             rgb = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)
             with _model_lock:
                 r = det.step(rgb)
-                small = det.rgb[-1]; sm = smoke_step(det, rgb, small)
+                small = det.rgb[-1]; sm = smoke_step(det, rgb, small); confirm_fire(r, sm)
             job['raw'].append(small); job['gray'].append(det.gray[-1]); job['A'].append(det.A[-1])
             disp = Detector.render(rgb if rgb.shape[1] <= 1280 else cv2.resize(rgb, (1280, 720)), r, (640, 360), banner=False)
             job['frames'].append(jpeg(draw_smoke(disp, sm)))
@@ -117,7 +143,8 @@ def run_job(job):
                                        score=round(r['score'], 4), alarm=r['alarm'], gate_ok=r['gate_ok'],
                                        long_motion=None if r['long_motion'] is None else round(r['long_motion'], 2),
                                        state=r['state'], boxes=r['boxes'], ms=round(r['ms'], 1),
-                                       smoke=sm['smoke'], smoke_raw=sm['smoke_raw'], smoke_alarm=sm['smoke_alarm'], sboxes=sm['sboxes']))
+                                       smoke=sm['smoke'], smoke_raw=sm['smoke_raw'], smoke_alarm=sm['smoke_alarm'], sboxes=sm['sboxes'],
+                                       photo_fire=sm['photo_fire'], confirmed=sm['confirmed']))
             if len(job['records']) >= MAX_S * 10: job['truncated'] = True; break
         job['proc_fps'] = len(job['records']) / max(time.time() - t_start, 1e-6)
         if writer: writer.release()
@@ -230,8 +257,8 @@ def image():
         buf = np.fromfile(p, np.uint8)
     else:
         return jsonify(error='Choose a photo first.'), 400
-    im = cv2.imdecode(buf, cv2.IMREAD_COLOR)
-    if im is None: return jsonify(error='That file is not an image OpenCV can read (try JPG or PNG).'), 400
+    im = decode_image(buf)
+    if im is None: return jsonify(error='That file could not be read as an image. Use JPG, PNG, WEBP or AVIF.'), 400
     rgb = cv2.cvtColor(im, cv2.COLOR_BGR2RGB); t0 = time.time()
     h, w = rgb.shape[:2]; sc = 256 / max(h, w); small = cv2.resize(rgb, (max(1, int(w * sc)), max(1, int(h * sc))), interpolation=cv2.INTER_AREA)
     out = dict(classes=IF.CLASS_NAMES)
@@ -284,11 +311,11 @@ def live(sid):
     rgb = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)
     with _model_lock:
         r = d.step(rgb)
-        sm = smoke_step(d, rgb, d.rgb[-1])
+        sm = smoke_step(d, rgb, d.rgb[-1]); confirm_fire(r, sm)
     ov = draw_smoke(Detector.render(rgb, r, (640, 360), banner=False), sm)
     return jsonify(state=r['state'], prob=round(r['prob'], 3), score=round(r['score'], 3), alarm=r['alarm'], gate_ok=r['gate_ok'],
                    long_motion=r['long_motion'], ms=round(r['ms'], 1),
-                   smoke=sm['smoke'], smoke_alarm=sm['smoke_alarm'],
+                   smoke=sm['smoke'], smoke_alarm=sm['smoke_alarm'], photo_fire=sm['photo_fire'],
                    img='data:image/jpeg;base64,' + base64.b64encode(jpeg(ov, 75)).decode())
 
 

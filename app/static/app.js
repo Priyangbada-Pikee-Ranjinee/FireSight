@@ -5,6 +5,7 @@ const iron = (v) => { v = Math.max(0, Math.min(1, v)) * 3; const i = Math.min(2,
   return IRON[i].map((c, k) => Math.round(c + (IRON[i + 1][k] - c) * f)); };
 let job = null, recs = [], playhead = -1, follow = true, pollT = null, info = null, camLoop = null;
 
+const PHOTO_CONF = 0.8;   // photo-mode confidence needed for a firm answer
 const COL = { fire: '#ff5a36', smoke: '#9fb3c8', normal: '#3ecf9a', sup: '#9b8cff', iron: '#e0522b', gold: '#ffd36b' };
 function setVerdict(state, label, sub, bars) {
   $('verdict').dataset.state = state; $('v-label').textContent = label; $('v-sub').textContent = sub;
@@ -14,9 +15,9 @@ function setState(r) {
   const el = $('state');
   if (!r) { el.dataset.state = 'idle'; $('state-text').textContent = 'Idle'; $('state-p').textContent = ''; return; }
   const s = r.state || '', fire = s.startsWith('FIRE'), smk = !!r.smoke_alarm;
-  el.dataset.state = fire ? 'fire' : smk ? 'smoke' : s.startsWith('STATIC') ? 'sup' : s === 'NORMAL' ? 'normal' : 'idle';
+  el.dataset.state = fire ? 'fire' : smk ? 'smoke' : s.startsWith('STATIC') ? 'sup' : s.startsWith('NORMAL') ? 'normal' : 'idle';
   $('state-text').textContent = fire && smk ? 'Fire and smoke detected' : fire ? 'Fire detected' : smk ? 'Smoke detected'
-    : s.startsWith('STATIC') ? 'Fire-like image, no live motion — suppressed' : s === 'NORMAL' ? 'No fire or smoke' : 'Collecting history…';
+    : s.startsWith('STATIC') ? 'Fire-like image, no live motion — suppressed' : s.startsWith('NORMAL') ? 'No fire or smoke' : 'Collecting history…';
   $('state-p').textContent = r.t !== undefined ? `${r.t.toFixed(1)} s` : '';
   $('r-p').textContent = r.prob !== undefined ? r.prob.toFixed(2) : '–';
   $('r-lm').textContent = r.long_motion == null ? '–' : `${r.long_motion.toFixed(1)} gray levels`;
@@ -25,11 +26,13 @@ function setState(r) {
   const k = el.dataset.state, eps = info ? info.config.gate_eps : 2.8, lm = r.long_motion;
   const bars = r.prob === undefined ? [] : [['Fire probability', r.prob, COL.iron], ['Decision score', r.score ?? 0, COL.gold],
     ['Live motion', lm == null ? 0 : Math.min(1, lm / (3 * eps)), lm != null && lm < eps ? COL.sup : COL.normal, lm == null ? '–' : lm.toFixed(1)]];
+  if (r.photo_fire !== undefined) bars.push(['Photo CNN: fire', r.photo_fire, COL.fire]);
   if (r.smoke !== undefined) bars.push(['Smoke probability', r.smoke, COL.smoke]);
   const V = { fire: ['Fire detected', 'Fire colours with live flicker. Alarm raised after k-of-n confirmation.'],
     sup: ['Picture of fire', 'Fire colours found, but nothing in that region has moved for 3 s, so the alarm is suppressed.'],
     smoke: ['Smoke detected', 'The photo CNN sees smoke in these frames (averaged over 1 s). Blue boxes: grey, low-texture regions from the smoke mask.'],
     normal: ['No fire or smoke', 'No fire-like region with live motion, and no smoke.'], idle: ['Collecting history…', 'The detector needs half a second of video before it can judge motion.'] }[k];
+  if (k === 'normal' && s.includes('not confirmed')) V[1] = 'The video model reacted to motion, but the photo CNN sees no fire in these frames, so no alarm is raised.';
   if (k === 'fire' && smk) { V[0] = 'Fire and smoke detected'; V[1] = 'Live flickering flames, and smoke in the frame (photo CNN, averaged over 1 s).'; }
   setVerdict(k, V[0], V[1], bars);
   if (r.t !== undefined) { $('rec').hidden = false; $('rec-t').textContent = `${String(Math.floor(r.t / 60)).padStart(2, '0')}:${(r.t % 60).toFixed(1).padStart(4, '0')}`; }
@@ -142,15 +145,21 @@ async function runPhoto(src) {
   if (r.error) { showError(r.error); return; }
   $('frame').src = r.img; $('frame').hidden = false; $('empty').hidden = true;
   const P = r.cnn || r.fused, i = P.indexOf(Math.max(...P));
-  $('state').dataset.state = ['normal', 'fire', 'smoke'][i];
-  $('state-text').textContent = ['No fire or smoke', 'Fire', 'Smoke'][i]; $('state-p').textContent = `${Math.round(P[i] * 100)}% confident`;
+  // Below 80% the CNN is often wrong (threshold chosen on the validation set; 95% of test photos are above it).
+  const sure = P[i] >= PHOTO_CONF;
+  $('state').dataset.state = sure ? ['normal', 'fire', 'smoke'][i] : 'idle';
+  $('state-text').textContent = sure ? ['No fire or smoke', 'Fire', 'Smoke'][i] : `Uncertain — maybe ${['normal', 'fire', 'smoke'][i]}`;
+  $('state-p').textContent = `${Math.round(P[i] * 100)}% confident`;
   const fmtP = (p) => p ? `fire ${p[1].toFixed(2)} · smoke ${p[2].toFixed(2)} · normal ${p[0].toFixed(2)}` : 'not loaded';
   $('r-p').textContent = r.cnn ? fmtP(r.cnn) : 'not loaded'; $('r-lm').textContent = r.svm ? fmtP(r.svm) : 'not loaded';
   setLabels('photo'); $('r-eps').textContent = fmtP(r.fused); $('r-ms').textContent = `${r.ms.toFixed(0)} ms`;
   $('stage-t').textContent = 'this photo'; $('rec').hidden = true;
   const names = ['No fire or smoke', 'Fire', 'Smoke'], st = ['normal', 'fire', 'smoke'][i];
   const agree = r.svm ? (r.svm.indexOf(Math.max(...r.svm)) === i ? 'The feature-based SVM agrees.' : `The feature-based SVM says ${['normal', 'fire', 'smoke'][r.svm.indexOf(Math.max(...r.svm))]}.`) : '';
-  setVerdict(st, names[i], `CNN is ${Math.round(P[i] * 100)}% sure. ${agree}`, [['Fire', P[1], COL.fire], ['Smoke', P[2], COL.smoke], ['Normal', P[0], COL.normal]]);
+  const bars = [['Fire', P[1], COL.fire], ['Smoke', P[2], COL.smoke], ['Normal', P[0], COL.normal]];
+  if (sure) setVerdict(st, names[i], `CNN is ${Math.round(P[i] * 100)}% sure. ${agree}`, bars);
+  else setVerdict('idle', 'Uncertain', `Best guess: ${['normal', 'fire', 'smoke'][i]}, but the CNN is only ${Math.round(P[i] * 100)}% sure (below ${Math.round(PHOTO_CONF * 100)}%). `
+    + `This photo is probably unlike our training images (aerial, close-up portrait, hazy background), so no alarm is raised. ${agree}`, bars);
   $('stage-grid').innerHTML = r.stages.map((s) => `<li><img src="${s.img}" alt="${s.name}"><span>${s.name}</span></li>`).join('');
 }
 const pdrop = $('pdrop');
