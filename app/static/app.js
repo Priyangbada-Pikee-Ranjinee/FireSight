@@ -13,20 +13,24 @@ function setVerdict(state, label, sub, bars) {
 function setState(r) {
   const el = $('state');
   if (!r) { el.dataset.state = 'idle'; $('state-text').textContent = 'Idle'; $('state-p').textContent = ''; return; }
-  const s = r.state || '';
-  el.dataset.state = s.startsWith('FIRE') ? 'fire' : s.startsWith('STATIC') ? 'sup' : s === 'NORMAL' ? 'normal' : 'idle';
-  $('state-text').textContent = s.startsWith('FIRE') ? 'Fire detected' : s.startsWith('STATIC') ? 'Fire-like image, no live motion — suppressed'
-    : s === 'NORMAL' ? 'No fire' : 'Collecting history…';
+  const s = r.state || '', fire = s.startsWith('FIRE'), smk = !!r.smoke_alarm;
+  el.dataset.state = fire ? 'fire' : smk ? 'smoke' : s.startsWith('STATIC') ? 'sup' : s === 'NORMAL' ? 'normal' : 'idle';
+  $('state-text').textContent = fire && smk ? 'Fire and smoke detected' : fire ? 'Fire detected' : smk ? 'Smoke detected'
+    : s.startsWith('STATIC') ? 'Fire-like image, no live motion — suppressed' : s === 'NORMAL' ? 'No fire or smoke' : 'Collecting history…';
   $('state-p').textContent = r.t !== undefined ? `${r.t.toFixed(1)} s` : '';
   $('r-p').textContent = r.prob !== undefined ? r.prob.toFixed(2) : '–';
   $('r-lm').textContent = r.long_motion == null ? '–' : `${r.long_motion.toFixed(1)} gray levels`;
   $('r-ms').textContent = r.ms ? `${r.ms.toFixed(0)} ms / frame` : '–';
+  $('r-smk').textContent = r.smoke !== undefined ? r.smoke.toFixed(2) : '–';
   const k = el.dataset.state, eps = info ? info.config.gate_eps : 2.8, lm = r.long_motion;
   const bars = r.prob === undefined ? [] : [['Fire probability', r.prob, COL.iron], ['Decision score', r.score ?? 0, COL.gold],
     ['Live motion', lm == null ? 0 : Math.min(1, lm / (3 * eps)), lm != null && lm < eps ? COL.sup : COL.normal, lm == null ? '–' : lm.toFixed(1)]];
+  if (r.smoke !== undefined) bars.push(['Smoke probability', r.smoke, COL.smoke]);
   const V = { fire: ['Fire detected', 'Fire colours with live flicker. Alarm raised after k-of-n confirmation.'],
     sup: ['Picture of fire', 'Fire colours found, but nothing in that region has moved for 3 s, so the alarm is suppressed.'],
-    normal: ['No fire', 'No fire-like region with live motion.'], idle: ['Collecting history…', 'The detector needs half a second of video before it can judge motion.'] }[k];
+    smoke: ['Smoke detected', 'The photo CNN sees smoke in these frames (averaged over 1 s). Blue boxes: grey, low-texture regions from the smoke mask.'],
+    normal: ['No fire or smoke', 'No fire-like region with live motion, and no smoke.'], idle: ['Collecting history…', 'The detector needs half a second of video before it can judge motion.'] }[k];
+  if (k === 'fire' && smk) { V[0] = 'Fire and smoke detected'; V[1] = 'Live flickering flames, and smoke in the frame (photo CNN, averaged over 1 s).'; }
   setVerdict(k, V[0], V[1], bars);
   if (r.t !== undefined) { $('rec').hidden = false; $('rec-t').textContent = `${String(Math.floor(r.t / 60)).padStart(2, '0')}:${(r.t % 60).toFixed(1).padStart(4, '0')}`; }
 }
@@ -46,7 +50,13 @@ function drawStrip() {
     g.fillStyle = `rgb(${R},${G},${B})`; const h = Math.max(1, s * ph); g.fillRect(x, top + ph - h, Math.ceil(bw), h);
     if (r.alarm) { g.fillStyle = '#ff5a36'; g.fillRect(x, 2, Math.ceil(bw), band); }
     else if ((r.state || '').startsWith('STATIC')) { g.fillStyle = '#9b8cff'; g.fillRect(x, 2, Math.ceil(bw), band); }
+    if (r.smoke_alarm) { g.fillStyle = '#9fb3c8'; g.fillRect(x, band + 2, Math.ceil(bw), 4); }
   });
+  if (recs[0].smoke !== undefined) {   // smoke probability line
+    g.strokeStyle = '#9fb3c8'; g.lineWidth = 1.5; g.beginPath();
+    recs.forEach((r, i) => { const x = (i + 0.5) * bw, y = top + ph - (r.smoke || 0) * ph; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke(); g.lineWidth = 1;
+  }
   g.strokeStyle = 'rgba(231,237,243,.55)'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, top + ph * 0.5); g.lineTo(W, top + ph * 0.5); g.stroke(); g.setLineDash([]);
   g.fillStyle = '#8fa1b3'; g.fillText('decision threshold', 4, top + ph * 0.5 - 3);
   for (let s = 0; s <= n / 10; s += 5) { const x = s * 10 * bw; g.fillText(`${s}s`, x + 2, H - 4); }
@@ -92,10 +102,10 @@ async function poll() {
   if (r.status === 'running') { pollT = setTimeout(poll, 300); return; }
   if (r.status === 'error') { showError(`Processing stopped: ${r.error}`); return; }
   $('downloads').hidden = false; $('dl-video').href = `/api/job/${job}/download/video`; $('dl-csv').href = `/api/job/${job}/download/csv`;
-  const firstAlarm = recs.findIndex((x) => x.alarm), sup = recs.findIndex((x) => (x.state || '').startsWith('STATIC'));
-  const pick = firstAlarm >= 0 ? firstAlarm + 3 : sup >= 0 ? sup + 3 : Math.floor(recs.length / 2);
+  const firstAlarm = recs.findIndex((x) => x.alarm), sup = recs.findIndex((x) => (x.state || '').startsWith('STATIC')), smk = recs.findIndex((x) => x.smoke_alarm);
+  const pick = firstAlarm >= 0 ? firstAlarm + 3 : smk >= 0 ? smk + 3 : sup >= 0 ? sup + 3 : Math.floor(recs.length / 2);
   follow = false; showFrame(Math.min(pick, recs.length - 1)); loadStages(Math.min(pick, recs.length - 1));
-  if (r.truncated) showError('Only the first 60 seconds were analysed.');
+  if (r.truncated) showError('Only the first 10 minutes were analysed.');
 }
 
 // ---------------------------------------------------------------- tabs, samples, upload, stream
@@ -178,7 +188,7 @@ $('cam-btn').addEventListener('click', async () => {
 
 // ---------------------------------------------------------------- evidence tables
 const LBL = { video: ['Fire probability', 'Live motion in fire region', 'Gate threshold', 'Processing'], photo: ['CNN', 'SVM on image features', 'Fused (mean)', 'Processing'] };
-function setLabels(mode) { ['l-p', 'l-lm', 'l-eps', 'l-ms'].forEach((id, k) => { $(id).textContent = LBL[mode][k]; }); }
+function setLabels(mode) { ['l-p', 'l-lm', 'l-eps', 'l-ms'].forEach((id, k) => { $(id).textContent = LBL[mode][k]; }); $('smk-row').hidden = mode === 'photo'; }
 const nice = { 'CNN_rgbdv_sn': 'Ours: deltas + still-fire negatives', 'rgbdv_sn': 'Ours: deltas + still-fire negatives', 'rgb': 'RGB-only CNN', 'CNN_rgb_sn': 'RGB-only + still-fire negatives', 'CNN_rgbdv': 'RGB + deltas + variance (CNN)', 'CNN_rgb': 'RGB-only CNN', 'CNN_rgbd': 'RGB + deltas (CNN)', 'CNN_dv': 'Deltas only (CNN)',
   'CNN_rgbdv_nogmc': 'Ours without motion compensation', 'CNN_rgbdv_scratch': 'Ours without ImageNet pretraining', 'RandomForest': 'Random forest, hand-built features',
   'Bayes_Gaussian': 'Bayes classifier', 'MinDistance': 'Minimum-distance classifier', 'MLP_NN': 'Shallow neural net', 'B0_rule': 'Colour + motion rules' };

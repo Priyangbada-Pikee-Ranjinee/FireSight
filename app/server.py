@@ -40,7 +40,51 @@ IMG_MEAN = np.array([0.485, 0.456, 0.406], np.float32); IMG_STD = np.array([0.22
 
 
 def new_detector():
-    d = Detector.__new__(Detector); d.cfg, d.model, d.gmc, d.variant = BASE.cfg, BASE.model, BASE.gmc, BASE.variant; d.reset(); return d
+    d = Detector.__new__(Detector); d.cfg, d.model, d.gmc, d.variant = BASE.cfg, BASE.model, BASE.gmc, BASE.variant; d.reset()
+    d.smk = []   # recent smoke probabilities for this video (1 s window)
+    return d
+
+
+# ---------------------------------------------------------------- smoke in video
+# The video CNN only knows fire vs no fire (Furg labels flames only), so smoke in video uses the
+# 3-class photo CNN on every analysed frame, averaged over 1 s, plus the grey low-texture smoke mask
+# (CLAHE + median -> smoke rule -> morphology -> connected components) to draw where the smoke is.
+SMOKE_WIN = 10      # frames averaged (1 s at 10 fps)
+SMOKE_ON = 0.6      # averaged smoke probability that raises the smoke flag
+SMOKE_BOX = 0.4     # draw smoke regions above this probability
+SMOKE_COL = (90, 170, 235)
+
+
+def frame_scene_probs(rgb):
+    """Photo CNN on one frame: probabilities for [normal, fire, smoke]. Caller holds _model_lock."""
+    x = cv2.resize(rgb, (224, 224), interpolation=cv2.INTER_AREA)
+    xt = torch.from_numpy(((x.astype(np.float32) / 255 - IMG_MEAN) / IMG_STD).transpose(2, 0, 1)[None].copy())
+    with torch.no_grad():
+        return torch.softmax(IMG_CNN(xt), 1)[0].numpy()
+
+
+def smoke_step(det, rgb, small):
+    """Smoke result for one video frame: 1-s averaged probability, flag and smoke-region boxes (256x144 coords)."""
+    if IMG_CNN is None: return dict(smoke=0.0, smoke_raw=0.0, smoke_alarm=False, sboxes=[])
+    pc = frame_scene_probs(rgb)
+    det.smk.append(float(pc[2])); del det.smk[:-SMOKE_WIN]
+    avg = float(np.mean(det.smk)); boxes = []
+    if avg >= SMOKE_BOX:
+        m = D.morph_clean(IF.smoke_mask(IF.preprocess(small)), 5, 1, 2)
+        boxes = [list(map(int, b['bbox'])) for b in D.connected_blobs(m, 150)][:6]
+    return dict(smoke=round(avg, 3), smoke_raw=round(float(pc[2]), 3), smoke_alarm=avg >= SMOKE_ON, sboxes=boxes)
+
+
+def draw_smoke(img, sm, banner_h=0):
+    """Draw smoke regions and a smoke tag on a 640x360 overlay."""
+    sx, sy = img.shape[1] / 256, img.shape[0] / 144
+    for x, y, w, h in sm['sboxes']:
+        cv2.rectangle(img, (int(x * sx), int(y * sy)), (int((x + w) * sx), int((y + h) * sy)), SMOKE_COL, 2)
+    if sm['smoke_alarm']:
+        txt = f"SMOKE {sm['smoke']:.2f}"; y0 = img.shape[0] - 10
+        cv2.rectangle(img, (6, y0 - 20), (14 + 11 * len(txt), y0 + 6), SMOKE_COL, -1)
+        cv2.putText(img, txt, (10, y0), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+    return img
 
 
 def jpeg(rgb, q=85):
@@ -62,17 +106,18 @@ def run_job(job):
             rgb = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)
             with _model_lock:
                 r = det.step(rgb)
-            small = det.rgb[-1]
+                small = det.rgb[-1]; sm = smoke_step(det, rgb, small)
             job['raw'].append(small); job['gray'].append(det.gray[-1]); job['A'].append(det.A[-1])
             disp = Detector.render(rgb if rgb.shape[1] <= 1280 else cv2.resize(rgb, (1280, 720)), r, (640, 360), banner=False)
-            job['frames'].append(jpeg(disp))
+            job['frames'].append(jpeg(draw_smoke(disp, sm)))
             if writer is None:
                 writer = cv2.VideoWriter(job['out_mp4'], cv2.VideoWriter_fourcc(*'mp4v'), 10, (640, 360))
-            writer.write(cv2.cvtColor(Detector.render(rgb, r, (640, 360), banner=True), cv2.COLOR_RGB2BGR))
+            writer.write(cv2.cvtColor(draw_smoke(Detector.render(rgb, r, (640, 360), banner=True), sm), cv2.COLOR_RGB2BGR))
             job['records'].append(dict(i=len(job['records']), t=round(len(job['records']) / 10, 1), prob=round(r['prob'], 4),
                                        score=round(r['score'], 4), alarm=r['alarm'], gate_ok=r['gate_ok'],
                                        long_motion=None if r['long_motion'] is None else round(r['long_motion'], 2),
-                                       state=r['state'], boxes=r['boxes'], ms=round(r['ms'], 1)))
+                                       state=r['state'], boxes=r['boxes'], ms=round(r['ms'], 1),
+                                       smoke=sm['smoke'], smoke_raw=sm['smoke_raw'], smoke_alarm=sm['smoke_alarm'], sboxes=sm['sboxes']))
             if len(job['records']) >= MAX_S * 10: job['truncated'] = True; break
         job['proc_fps'] = len(job['records']) / max(time.time() - t_start, 1e-6)
         if writer: writer.release()
@@ -158,6 +203,7 @@ def job_stages(jid, i):
         cam, p = BASE.model.gradcam(torch.from_numpy(x[None]))
     cam = Detector.guided_cam(cam[0].numpy(), x, Wn.fire_roi(rgb[-1]), pred_cls=1)
     st = Detector.stages(rgb[-1], x, cam)
+    st['grey low-texture smoke mask'] = cv2.cvtColor(D.morph_clean(IF.smoke_mask(IF.preprocess(rgb[-1])), 5, 1, 2), cv2.COLOR_GRAY2RGB)
     return jsonify(stages=[dict(name=k, img='data:image/jpeg;base64,' + base64.b64encode(jpeg(cv2.resize(v, (256, 144)), 80)).decode())
                            for k, v in st.items()], prob=float(p[0]))
 
@@ -238,9 +284,11 @@ def live(sid):
     rgb = cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)
     with _model_lock:
         r = d.step(rgb)
-    ov = Detector.render(rgb, r, (640, 360), banner=False)
+        sm = smoke_step(d, rgb, d.rgb[-1])
+    ov = draw_smoke(Detector.render(rgb, r, (640, 360), banner=False), sm)
     return jsonify(state=r['state'], prob=round(r['prob'], 3), score=round(r['score'], 3), alarm=r['alarm'], gate_ok=r['gate_ok'],
                    long_motion=r['long_motion'], ms=round(r['ms'], 1),
+                   smoke=sm['smoke'], smoke_alarm=sm['smoke_alarm'],
                    img='data:image/jpeg;base64,' + base64.b64encode(jpeg(ov, 75)).decode())
 
 

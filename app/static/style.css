@@ -74,7 +74,7 @@ button, input { font: inherit; color: inherit; }
 .strip-legend { display: flex; gap: 18px; font-size: 12px; color: var(--muted); margin-top: 8px; align-items: center; flex-wrap: wrap; }
 .sw { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
 .sw-heat { background: linear-gradient(90deg, var(--iron-0), var(--iron-1), var(--iron-2), var(--iron-3)); }
-.sw-fire { background: var(--fire); } .sw-sup { background: var(--sup); }
+.sw-fire { background: var(--fire); } .sw-sup { background: var(--sup); } .sw-smoke { background: var(--smoke); }
 .strip-time { margin-left: auto; color: var(--ink); font-weight: 600; }
 
 /* stages */

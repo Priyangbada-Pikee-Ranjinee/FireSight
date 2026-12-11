@@ -46,6 +46,7 @@
         <span><i class="sw sw-heat"></i>fire score</span>
         <span><i class="sw sw-fire"></i>alarm</span>
         <span><i class="sw sw-sup"></i>suppressed: no live motion</span>
+        <span><i class="sw sw-smoke"></i>smoke probability / smoke</span>
         <span class="strip-time" id="strip-time"></span>
       </div>
     </div>
@@ -87,7 +88,7 @@
     <div class="tabpanel" data-panel="upload" hidden>
       <label class="drop" id="drop">
         <input type="file" id="file" accept="video/*">
-        <strong>Drop a video here</strong><span>or click to choose · first 60 s are analysed</span>
+        <strong>Drop a video here</strong><span>or click to choose · up to 10 minutes are analysed</span>
       </label>
     </div>
     <div class="tabpanel" data-panel="webcam" hidden>
@@ -104,6 +105,7 @@
       <div><dt id="l-p">Fire probability</dt><dd id="r-p">–</dd></div>
       <div><dt id="l-lm">Live motion in fire region</dt><dd id="r-lm">–</dd></div>
       <div><dt id="l-eps">Gate threshold</dt><dd id="r-eps">–</dd></div>
+      <div id="smk-row"><dt id="l-smk">Smoke probability (photo CNN, 1 s average)</dt><dd id="r-smk">–</dd></div>
       <div><dt id="l-ms">Processing</dt><dd id="r-ms">–</dd></div>
     </dl>
     <div class="downloads" id="downloads" hidden>
